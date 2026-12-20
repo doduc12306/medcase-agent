@@ -74,10 +74,23 @@ class MedGemmaVLM:
         from transformers import AutoProcessor
 
         settings = get_settings()
-        token = settings.hf_token or None
+        model_ref = settings.medgemma_model_id
+        is_local_dir = Path(model_ref).is_dir()
+        token = None if is_local_dir else (settings.hf_token or None)
+        load_opts: dict[str, Any] = {"local_files_only": True} if is_local_dir else {"token": token}
 
-        processor = AutoProcessor.from_pretrained(settings.medgemma_model_id, token=token)
-        kwargs: dict[str, Any] = {"token": token, "device_map": "auto" if device == "cuda" else None}
+        try:
+            processor = AutoProcessor.from_pretrained(model_ref, **load_opts)
+        except json.JSONDecodeError:
+            if is_local_dir:
+                raise RuntimeError(
+                    f"Corrupt or empty tokenizer.json in local directory '{model_ref}'. "
+                    "Re-run the model cache cell to repair the flat local snapshot."
+                )
+            logger.warning("Corrupt cached tokenizer JSON detected for %s; forcing clean re-download", model_ref)
+            processor = AutoProcessor.from_pretrained(model_ref, token=token, force_download=True)
+
+        kwargs: dict[str, Any] = {**load_opts, "device_map": "auto" if device == "cuda" else None}
 
         if device == "cuda" and settings.low_vram_mode:
             from transformers import BitsAndBytesConfig
@@ -96,11 +109,11 @@ class MedGemmaVLM:
         # Supports MedGemma 1.0, MedGemma 1.5 (AutoModelForImageTextToText), and MedGemma 2 (AutoModelForMultimodalLM)
         model_cls = (
             getattr(transformers, "AutoModelForMultimodalLM", None)
-            if "medgemma-2" in settings.medgemma_model_id.lower()
+            if "medgemma-2" in model_ref.lower()
             else None
         ) or transformers.AutoModelForImageTextToText
 
-        model = model_cls.from_pretrained(settings.medgemma_model_id, **kwargs)
+        model = model_cls.from_pretrained(model_ref, **kwargs)
         model.eval()
         return processor, model
 
