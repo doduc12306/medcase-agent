@@ -3,243 +3,119 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MedCase Agent — Temporary Workstation</title>
+  <title>MedCase Agent</title>
   <style>
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      font-size: 13px;
-      color: #111;
-      background: #fafafa;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 14px;
-      border-bottom: 1px solid #d4d4d4;
-      background: #fff;
-    }
-    header .meta { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #444; }
-    .grid {
-      display: grid;
-      grid-template-columns: 310px 1fr 390px;
-      height: calc(100vh - 42px);
-    }
-    .col {
-      overflow-y: auto;
-      padding: 12px;
-      border-right: 1px solid #d4d4d4;
-      background: #fff;
-    }
-    .col:last-child { border-right: none; }
-    .col-center { background: #141414; color: #eee; }
-    h2 { font-size: 13px; margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.04em; color: #333; }
-    .col-center h2 { color: #ccc; }
-    .box {
-      border: 1px solid #d4d4d4;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-      background: #fff;
-    }
+    body { margin: 0; font-family: system-ui, sans-serif; font-size: 13px; color: #111; background: #fff; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #ddd; }
+    main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 360px; height: calc(100vh - 45px); }
+    aside, section { overflow-y: auto; padding: 12px; }
+    .left { border-right: 1px solid #ddd; }
+    .right { border-left: 1px solid #ddd; }
+    .center { display: flex; flex-direction: column; overflow: hidden; }
     .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    select, input, textarea, button {
-      font: inherit;
-      padding: 5px 8px;
-      border: 1px solid #bbb;
-      background: #fff;
-      color: #111;
-    }
+    select, input, textarea, button { font: inherit; padding: 4px 8px; border: 1px solid #ccc; background: #fff; color: #111; }
     button { cursor: pointer; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.primary { background: #111; color: #fff; border-color: #111; }
-    button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
-    .badge {
-      display: inline-block;
-      padding: 2px 6px;
-      border: 1px solid #999;
-      font-size: 11px;
-      font-family: ui-monospace, Consolas, monospace;
-    }
-    .badge-ok { background: #e8f5e9; border-color: #2e7d32; color: #1b5e20; }
-    .badge-conflict { background: #ffebee; border-color: #c62828; color: #b71c1c; font-weight: 700; }
-    .badge-skip { background: #262626; border-color: #555; color: #999; }
-    .banner-conflict {
-      border: 2px solid #c62828;
-      background: #ffebee;
-      color: #8e0000;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-    }
-    .log-list {
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 11.5px;
-      max-height: 360px;
-      overflow-y: auto;
-      border: 1px solid #ddd;
-      padding: 6px;
-      background: #f9f9f9;
-    }
-    .log-item { padding: 4px 0; border-bottom: 1px solid #ececec; }
-    .viewer-wrap {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 380px;
-      border: 1px solid #333;
-      background: #000;
-      margin: 10px 0;
-    }
-    #viewerCanvas { max-width: 100%; max-height: 58vh; display: block; }
-    .cite-btn {
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 11px;
-      padding: 1px 5px;
-      margin-left: 4px;
-      border: 1px solid #2563eb;
-      color: #1d4ed8;
-      background: #eff6ff;
-    }
-    .muted { color: #666; font-size: 11.5px; }
-    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+    button.active { border-color: #111; font-weight: 600; }
+    #caseSelect { width: 280px; max-width: 45vw; }
+    .block { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #eee; }
+    .block:last-child { border-bottom: none; margin-bottom: 0; }
+    .muted { color: #666; font-size: 12px; }
+    .viewer { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #ddd; background: #000; margin: 8px 0; overflow: hidden; }
+    #viewerCanvas { max-width: 100%; max-height: 100%; display: none; }
+    .conflict { border: 1px solid #c00; padding: 8px; margin-bottom: 10px; color: #900; }
     textarea { width: 100%; min-height: 54px; resize: vertical; }
-    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    th, td { border: 1px solid #ddd; padding: 4px 6px; text-align: left; }
-    th { background: #f3f3f3; }
-    #auditModal {
-      display: none;
-      position: fixed;
-      inset: 10% 18%;
-      background: #fff;
-      border: 2px solid #111;
-      padding: 14px;
-      z-index: 20;
-      overflow-y: auto;
-    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    th, td { border-bottom: 1px solid #eee; padding: 4px; text-align: left; }
+    ul { padding-left: 16px; margin: 6px 0; }
+    li { margin-bottom: 5px; }
+    .cite { margin-left: 4px; padding: 1px 5px; font-size: 11px; }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <strong id="appTitle">MedCase Agent</strong>
-      <span class="muted"> — Temporary Wireframe Viewer (API-decoupled)</span>
+    <div class="row">
+      <select id="caseSelect" aria-label="Case"></select>
+      <button id="runBtn" type="button">Analyze case</button>
     </div>
-    <div class="row meta">
-      <span id="runtimeBadge" class="badge">MODE: ...</span>
-      <span class="badge">PDPO De-identified</span>
-      <button id="auditBtn" type="button">Audit Log</button>
-    </div>
+    <div id="topStats" class="muted"></div>
   </header>
 
-  <div class="grid">
-    <!-- LEFT COLUMN: Case History & Live Agent Trace -->
-    <div class="col">
-      <h2>1. Case &amp; Agent Trace</h2>
-      <div class="box">
-        <div class="row" style="margin-bottom: 6px;">
-          <select id="caseSelect" style="flex:1;"></select>
-        </div>
-        <div class="row">
-          <button id="runBtn" class="primary" type="button">Run Agent (SSE)</button>
-          <label class="muted"><input id="cacheChk" type="checkbox" /> Replay cache</label>
-        </div>
+  <main>
+    <aside class="left">
+      <div class="block">
+        <div id="caseTitle" style="font-weight:600; margin-bottom:4px;">Loading...</div>
+        <div id="patientMeta" class="muted" style="margin-bottom:8px;"></div>
+        <div><strong>Chief complaint:</strong> <span id="chiefComplaint"></span></div>
+        <div style="margin-top:6px;"><strong>History:</strong> <span id="historyText"></span></div>
+        <div id="vitalsGrid" class="muted" style="margin-top:8px;"></div>
       </div>
 
-      <div id="patientBox" class="box">
-        <div class="muted">Select a case to load anonymized clinical history.</div>
+      <div id="progressSection" class="block" style="display:none;">
+        <div id="progressTitle" style="font-weight:600; margin-bottom:4px;">Running...</div>
+        <div id="liveSteps" class="muted"></div>
+      </div>
+    </aside>
+
+    <section class="center">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" id="fetchedTabs"></div>
+        <div id="skippedHint" class="muted"></div>
       </div>
 
-      <h2>Live Execution Log</h2>
-      <div id="logList" class="log-list">
-        <div class="muted">Waiting to start...</div>
-      </div>
-    </div>
-
-    <!-- CENTER COLUMN: Multi-Modal Medical Viewer -->
-    <div class="col col-center">
-      <h2>2. Retrieved Imaging &amp; Evidence Viewer</h2>
-      <div class="row" id="fetchedTabs" style="margin-bottom:6px;"></div>
-      <div class="row" id="skippedTabs" style="margin-bottom:8px;"></div>
-
-      <div class="row" style="margin-bottom:6px;">
-        <label><input id="roiToggle" type="checkbox" checked /> Show ROI / Contour</label>
-        <label><input id="heatToggle" type="checkbox" /> Show Grad-CAM Heatmap</label>
-      </div>
-
-      <div id="ctControls" class="row" style="display:none; margin-bottom:6px; border:1px solid #333; padding:6px;">
-        <span class="mono">CT Window:</span>
-        <button type="button" class="win-btn" data-win="lung">Lung</button>
-        <button type="button" class="win-btn" data-win="mediastinal">Mediastinal</button>
-        <button type="button" class="win-btn" data-win="bone">Bone</button>
-        <span class="mono" style="margin-left:8px;">Slice: <span id="sliceLabel">0</span></span>
-        <input id="sliceSlider" type="range" min="0" max="15" value="8" style="flex:1;" />
-      </div>
-
-      <div class="viewer-wrap">
+      <div class="viewer">
         <canvas id="viewerCanvas" width="512" height="512"></canvas>
+        <div id="filmEmpty" style="color:#aaa;">Run analysis to view retrieved imaging.</div>
       </div>
 
-      <div id="viewerCaption" class="mono" style="color:#ccc;">
-        No study opened yet. Run the agent to trigger on-demand retrieval.
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <label><input id="roiToggle" type="checkbox" checked /> ROI</label>
+          <label><input id="heatToggle" type="checkbox" /> Heatmap</label>
+        </div>
+        <div id="ctControls" class="row" style="display:none;">
+          <button type="button" class="win-btn" data-win="lung">Lung</button>
+          <button type="button" class="win-btn" data-win="mediastinal">Mediastinal</button>
+          <button type="button" class="win-btn" data-win="bone">Bone</button>
+          <input id="sliceSlider" type="range" min="0" max="15" value="8" />
+          <span id="sliceLabel" class="muted">9/16</span>
+        </div>
       </div>
-    </div>
+      <div id="viewerCaption" class="muted" style="margin-top:6px;"></div>
+    </section>
 
-    <!-- RIGHT COLUMN: Telemetry, Verification, Report & Approval Gate -->
-    <div class="col">
-      <h2>3. Verification, Report &amp; Sign-Off</h2>
-
-      <div id="telemetryBox" class="box mono">
-        Efficiency: awaiting run...
+    <aside class="right">
+      <div id="assessmentSection" class="block">
+        <div class="muted">Findings and verification will appear after analysis.</div>
       </div>
 
-      <div id="verificationBox" class="box">
-        <div class="muted">Cross-modal verification verdict will appear here.</div>
-      </div>
-
-      <div id="reportBox" class="box">
-        <div class="muted">Evidence-grounded English report will appear here.</div>
-      </div>
-
-      <div id="approvalBox" class="box">
-        <h2>Physician Approval Gate</h2>
+      <div class="block">
+        <div style="font-weight:600; margin-bottom:6px;">Physician sign-off</div>
         <div class="row" style="margin-bottom:6px;">
-          <input id="docName" type="text" value="Dr. A. Chan" placeholder="Physician Name" style="flex:1;" />
-          <input id="docLicense" type="text" value="HKMC-88412" placeholder="License ID" style="width:120px;" />
+          <input id="docName" type="text" value="Dr. A. Chan" placeholder="Physician name" style="flex:1; min-width:0;" />
+          <input id="docLicense" type="text" value="HKMC-88412" placeholder="License" style="width:110px;" />
         </div>
         <div id="conflictNoteWrap" style="display:none; margin-bottom:6px;">
-          <label for="conflictNote" style="color:#b71c1c; font-weight:700;">
-            Mandatory Conflict Resolution Note (required for CONFLICTING cases):
-          </label>
-          <textarea id="conflictNote" placeholder="Document clinical adjudication (e.g., Confirmed superimposition artifact on lateral/CT; no pneumonia)."></textarea>
+          <div style="color:#900; margin-bottom:3px;">Conflict resolution note (required)</div>
+          <textarea id="conflictNote" placeholder="Enter resolution note before approval."></textarea>
         </div>
-        <div class="row" style="margin-bottom:8px;">
-          <button id="approveBtn" class="primary" type="button" disabled>Physician Approve &amp; Sign</button>
-          <span id="approvalStatus" class="muted">Locked</span>
+        <div class="row" style="margin-bottom:10px;">
+          <button id="approveBtn" type="button" disabled>Approve &amp; sign</button>
+          <span id="approvalStatus" class="muted">Pending</span>
         </div>
 
-        <hr style="border:none; border-top:1px solid #e5e5e5; margin:8px 0;" />
         <div class="row">
-          <label class="muted" for="pdfLang">Patient Report Language:</label>
-          <select id="pdfLang">
-            <option value="bilingual">Bilingual (English + 廣東話)</option>
-            <option value="en">English Only</option>
-            <option value="yue-hk">廣東話 (Cantonese - HK)</option>
+          <select id="pdfLang" style="flex:1; min-width:0;">
+            <option value="bilingual">English + 廣東話</option>
+            <option value="en">English</option>
+            <option value="yue-hk">廣東話 (Cantonese)</option>
           </select>
-          <button id="pdfBtn" type="button" disabled>Download Patient PDF + QR</button>
+          <button id="pdfBtn" type="button" disabled>Export PDF</button>
         </div>
       </div>
-    </div>
-  </div>
-
-  <div id="auditModal">
-    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-      <strong>Case Audit Trail (PDPO Governance)</strong>
-      <button id="closeAuditBtn" type="button">Close</button>
-    </div>
-    <pre id="auditContent" class="mono" style="white-space:pre-wrap;"></pre>
-  </div>
+    </aside>
+  </main>
 
 <script>
   let currentCase = null;
@@ -247,27 +123,21 @@
   let activeEvidence = null;
   let activeCtWindow = "lung";
   let activeCtSlice = 8;
+  let renderSeq = 0;
 
   const $ = (id) => document.getElementById(id);
 
   async function init() {
-    const health = await fetch("/api/health").then(r => r.json());
-    $("appTitle").textContent = health.app_name;
-    document.title = health.app_name + " — Temporary Workstation";
-    $("runtimeBadge").textContent = `MODE: ${health.runtime_mode}` + (health.low_vram_mode ? " (LOW_VRAM)" : "");
-
     const data = await fetch("/api/cases").then(r => r.json());
     const sel = $("caseSelect");
     sel.innerHTML = "";
     for (const c of data.cases) {
       const opt = document.createElement("option");
       opt.value = c.case_id;
-      opt.textContent = `${c.case_id} — ${c.scenario_tag} (${c.total_studies} studies)`;
+      opt.textContent = `${c.case_id} - ${c.scenario_tag}`;
       sel.appendChild(opt);
     }
-    if (data.cases.length > 0) {
-      await loadCase(data.cases[0].case_id);
-    }
+    if (data.cases.length > 0) await loadCase(data.cases[0].case_id);
   }
 
   async function loadCase(caseId) {
@@ -275,143 +145,118 @@
     currentCase = detail.case;
     currentRun = null;
     activeEvidence = null;
+    renderSeq++;
 
     const p = currentCase.patient;
-    $("patientBox").innerHTML = `
-      <div><strong>${currentCase.title}</strong></div>
-      <div class="mono" style="margin:4px 0;">ID: ${p.anonymized_id} | ${p.age}${p.sex} | PHI Check: ${detail.phi_check.passed ? "PASS" : "FAIL"}</div>
-      <div><strong>Chief Complaint:</strong> ${p.chief_complaint}</div>
-      <div style="margin-top:4px;"><strong>History:</strong> ${p.history_of_present_illness}</div>
-      <div class="muted" style="margin-top:6px;">Provenance: ${currentCase.provenance_disclosure}</div>
-    `;
-    $("logList").innerHTML = `<div class="muted">Ready (${currentCase.studies.length} studies indexed in metadata; 0 pixels loaded).</div>`;
+    $("caseTitle").textContent = currentCase.title;
+    $("patientMeta").textContent = `${p.anonymized_id} | ${p.age}${p.sex} | ${currentCase.studies.length} studies`;
+    $("chiefComplaint").textContent = p.chief_complaint;
+    $("historyText").textContent = p.history_of_present_illness;
+    $("vitalsGrid").textContent = Object.entries(p.vitals || {}).map(([k, v]) => `${k}: ${v}`).join(" | ");
+
+    $("topStats").textContent = "";
+    $("progressSection").style.display = "none";
+    $("liveSteps").innerHTML = "";
     $("fetchedTabs").innerHTML = "";
-    $("skippedTabs").innerHTML = "";
-    $("telemetryBox").textContent = `Studies available: ${currentCase.studies.length} | Fetched: 0`;
-    $("verificationBox").innerHTML = `<div class="muted">Run agent to perform 2-tier cross-modal verification.</div>`;
-    $("reportBox").innerHTML = `<div class="muted">Run agent to generate cited report.</div>`;
+    $("skippedHint").textContent = "";
+    $("ctControls").style.display = "none";
+    $("viewerCanvas").style.display = "none";
+    $("filmEmpty").style.display = "block";
+    $("filmEmpty").textContent = "Run analysis to view retrieved imaging.";
+    $("viewerCaption").textContent = "";
+    $("assessmentSection").innerHTML = `<div class="muted">Findings and verification will appear after analysis.</div>`;
     $("approveBtn").disabled = true;
     $("pdfBtn").disabled = true;
     $("conflictNoteWrap").style.display = "none";
-    $("approvalStatus").textContent = detail.approval ? `Previously signed by ${detail.approval.doctor_name}` : "Locked";
-    clearCanvas();
+    $("conflictNote").value = "";
+    $("approvalStatus").textContent = detail.approval ? `Signed by ${detail.approval.doctor_name}` : "Pending";
   }
 
-  function appendLog(step, node, msg) {
-    const div = document.createElement("div");
-    div.className = "log-item";
-    div.textContent = `[Step ${step} | ${node}] ${msg}`;
-    $("logList").appendChild(div);
-    $("logList").scrollTop = $("logList").scrollHeight;
-  }
-
-  function runAgentSSE() {
+  function runAnalysis() {
     if (!currentCase) return;
-    $("logList").innerHTML = "";
     $("runBtn").disabled = true;
-    const useCache = $("cacheChk").checked ? "true" : "false";
-    const es = new EventSource(`/api/cases/${currentCase.case_id}/run/stream?use_cache=${useCache}`);
+    $("runBtn").textContent = "Analyzing...";
+    $("progressSection").style.display = "block";
+    $("progressTitle").textContent = "Reviewing studies...";
+    $("liveSteps").innerHTML = "";
+    $("filmEmpty").textContent = "Retrieving and analyzing selected studies...";
 
-    const handle = (ev) => {
+    const steps = [];
+    const es = new EventSource(`/api/cases/${currentCase.case_id}/run/stream`);
+    const onEvent = (ev) => {
       const data = JSON.parse(ev.data);
-      appendLog(data.step, data.node, data.message);
+      if (data.event_type === "step" || data.event_type === "evidence" || data.event_type === "verification") {
+        steps.push(data.message);
+        const div = document.createElement("div");
+        div.textContent = "- " + data.message;
+        $("liveSteps").appendChild(div);
+      }
       if (data.event_type === "done") {
         es.close();
         $("runBtn").disabled = false;
+        $("runBtn").textContent = "Analyze case";
+        $("progressTitle").textContent = "";
+        $("liveSteps").innerHTML = `<details><summary>Steps (${steps.length})</summary>${steps.map(s => `<div>- ${s}</div>`).join("")}</details>`;
         renderRunResult(data.payload);
       } else if (data.event_type === "error") {
         es.close();
         $("runBtn").disabled = false;
+        $("runBtn").textContent = "Analyze case";
+        $("progressTitle").textContent = "Error: " + data.message;
       }
     };
-    ["step", "tool_call", "evidence", "verification", "report", "done", "error"].forEach(t => es.addEventListener(t, handle));
-    es.onerror = () => {
-      es.close();
-      $("runBtn").disabled = false;
-    };
+    ["step", "tool_call", "evidence", "verification", "report", "done", "error"].forEach(t => es.addEventListener(t, onEvent));
+    es.onerror = () => { es.close(); $("runBtn").disabled = false; $("runBtn").textContent = "Analyze case"; };
   }
 
   function renderRunResult(res) {
     currentRun = res;
     const t = res.telemetry;
-    $("telemetryBox").innerHTML =
-      `Fetched: <strong>${t.studies_fetched}/${t.studies_total}</strong> studies (Skipped ${t.studies_skipped})<br/>` +
-      `Est. Token Savings: <strong>${t.estimated_token_savings_pct}%</strong> (${t.estimated_tokens_used} vs ${t.estimated_tokens_all_at_once})<br/>` +
-      `Tool Calls: ${t.tool_calls_count} | Latency: ${t.total_latency_ms} ms | Peak VRAM: ${t.peak_vram_mb} MB` +
-      (t.from_replay_cache ? " [REPLAY CACHE]" : "");
+    $("topStats").textContent = `Opened ${t.studies_fetched}/${t.studies_total} studies | Saved ${t.estimated_token_savings_pct}% tokens | ${(t.total_latency_ms / 1000).toFixed(1)}s`;
 
-    // Tabs: fetched vs skipped
-    const fWrap = $("fetchedTabs");
-    fWrap.innerHTML = `<span class="mono" style="color:#9ca3af;">Fetched:</span>`;
+    const tabs = $("fetchedTabs");
+    tabs.innerHTML = "";
     for (const ev of res.evidence) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.textContent = `[${ev.evidence_id}] ${ev.modality} (${ev.view.split("(")[0].trim()})`;
+      btn.textContent = `${ev.evidence_id} ${ev.view.split("(")[0].trim()}`;
       btn.dataset.evid = ev.evidence_id;
       btn.onclick = () => selectEvidence(ev.evidence_id);
-      fWrap.appendChild(btn);
+      tabs.appendChild(btn);
     }
-    const sWrap = $("skippedTabs");
-    sWrap.innerHTML = `<span class="mono" style="color:#9ca3af;">Skipped (Unopened):</span>`;
-    for (const sid of res.skipped_study_ids) {
-      const st = currentCase.studies.find(s => s.study_id === sid);
-      const span = document.createElement("span");
-      span.className = "badge badge-skip";
-      span.textContent = st ? `${st.modality}: ${st.view}` : sid;
-      sWrap.appendChild(span);
-    }
+    $("skippedHint").textContent = t.studies_skipped > 0 ? `${t.studies_skipped} skipped` : "";
 
-    // Verification Box
     const v = res.verification;
-    let vHtml = `
-      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
-        <strong>2-Tier Cross-Modal Verification</strong>
-        <span class="badge ${v.has_conflict_alert ? "badge-conflict" : "badge-ok"}">${v.status}</span>
-      </div>
-      <div>${v.explanation}</div>
-    `;
-    if (v.has_conflict_alert) {
-      vHtml = `<div class="banner-conflict"><strong>CONFLICT ALERT:</strong> ${res.report.conflict_banner_message}</div>` + vHtml;
-    }
-    if (v.cross_modal_scores && v.cross_modal_scores.length) {
-      vHtml += `<table style="margin-top:8px;"><tr><th>Evidence</th><th>Modality</th><th>Margin</th><th>Support</th></tr>`;
-      for (const s of v.cross_modal_scores) {
-        vHtml += `<tr><td class="mono">${s.evidence_id}</td><td>${s.modality}</td><td class="mono">${s.relative_margin >= 0 ? "+" : ""}${s.relative_margin.toFixed(3)}</td><td>${s.supports_hypothesis ? "YES" : "NO"}</td></tr>`;
-      }
-      vHtml += `</table>`;
-    }
-    $("verificationBox").innerHTML = vHtml;
-
-    // Report Box with clickable [E1] citations
     const r = res.report;
-    let rHtml = `
-      <div><strong>Primary Assessment:</strong> ${r.primary_diagnosis}</div>
-      <div style="margin:6px 0;">${r.clinical_summary}</div>
-      <div><strong>Evidence-Grounded Findings &amp; Impression:</strong></div>
-      <ul style="padding-left:16px; margin:6px 0;">
-    `;
+    let html = "";
+    if (v.has_conflict_alert) {
+      html += `<div class="conflict"><strong>Cross-modal conflict</strong><br/>${r.conflict_banner_message}</div>`;
+    }
+    html += `<div style="margin-bottom:6px;"><strong>${v.status}</strong> — ${r.primary_diagnosis}</div>`;
+    html += `<div style="margin-bottom:8px;">${r.clinical_summary}</div><ul>`;
     for (const stmt of r.cited_statements) {
-      const btns = stmt.evidence_ids
-        .map(id => `<button type="button" class="cite-btn" onclick="selectEvidence('${id}')">[${id}]</button>`)
-        .join("");
-      rHtml += `<li style="margin-bottom:4px;">${stmt.sentence} ${btns}</li>`;
+      const btns = stmt.evidence_ids.map(id => `<button type="button" class="cite" onclick="selectEvidence('${id}')">${id}</button>`).join("");
+      html += `<li>${stmt.sentence}${btns}</li>`;
     }
-    rHtml += `</ul>`;
+    html += `</ul>`;
+    if (v.cross_modal_scores && v.cross_modal_scores.length) {
+      html += `<table><tr><th>Source</th><th>Margin</th><th>Match</th></tr>`;
+      for (const s of v.cross_modal_scores) {
+        html += `<tr><td>${s.evidence_id} ${s.modality.split("(")[0].trim()}</td><td>${s.relative_margin >= 0 ? "+" : ""}${s.relative_margin.toFixed(3)}</td><td>${s.supports_hypothesis ? "Yes" : "No"}</td></tr>`;
+      }
+      html += `</table>`;
+    }
     if (r.guideline_references && r.guideline_references.length) {
-      rHtml += `<div class="muted"><strong>Guidelines:</strong> ${r.guideline_references.join(" | ")}</div>`;
+      html += `<div class="muted" style="margin-top:8px;">Guideline: ${r.guideline_references.join("; ")}</div>`;
     }
-    rHtml += `<div class="muted" style="margin-top:6px;">${r.disclaimer}</div>`;
-    $("reportBox").innerHTML = rHtml;
+    $("assessmentSection").innerHTML = html;
 
-    // Approval Gate state
     $("approveBtn").disabled = false;
     $("conflictNoteWrap").style.display = v.has_conflict_alert ? "block" : "none";
     $("pdfBtn").disabled = !res.is_approved;
-    $("approvalStatus").textContent = res.is_approved ? `Approved by ${res.approval_doctor}` : "Locked (Approval Required)";
+    $("approvalStatus").textContent = res.is_approved ? `Signed by ${res.approval_doctor}` : "Pending";
 
-    if (res.evidence.length > 0) {
-      selectEvidence(res.evidence[0].evidence_id);
-    }
+    if (res.evidence.length > 0) selectEvidence(res.evidence[0].evidence_id);
   }
 
   function selectEvidence(evidenceId) {
@@ -419,10 +264,7 @@
     const ev = currentRun.evidence.find(e => e.evidence_id === evidenceId);
     if (!ev) return;
     activeEvidence = ev;
-
-    document.querySelectorAll("#fetchedTabs button").forEach(b => {
-      b.classList.toggle("active", b.dataset.evid === evidenceId);
-    });
+    document.querySelectorAll("#fetchedTabs button").forEach(b => b.classList.toggle("active", b.dataset.evid === evidenceId));
 
     const study = currentCase.studies.find(s => s.study_id === ev.study_id);
     if (ev.modality === "CT" && study) {
@@ -432,40 +274,35 @@
       $("sliceSlider").max = Math.max(0, (study.num_slices || 16) - 1);
       $("sliceSlider").value = activeCtSlice;
       $("sliceLabel").textContent = `${activeCtSlice + 1}/${study.num_slices || 16}`;
-      highlightWinBtn();
+      document.querySelectorAll(".win-btn").forEach(b => b.classList.toggle("active", b.dataset.win === activeCtWindow));
     } else {
       $("ctControls").style.display = "none";
     }
     drawActiveEvidence();
   }
 
-  function highlightWinBtn() {
-    document.querySelectorAll(".win-btn").forEach(b => {
-      b.classList.toggle("active", b.dataset.win === activeCtWindow);
-    });
-  }
-
-  function clearCanvas() {
-    const c = $("viewerCanvas");
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, c.width, c.height);
-  }
-
   function drawActiveEvidence() {
     const ev = activeEvidence;
     if (!ev) return;
+    const token = ++renderSeq;
     const c = $("viewerCanvas");
     const ctx = c.getContext("2d");
 
     if (!ev.asset_url) {
-      clearCanvas();
-      ctx.fillStyle = "#e5e5e5";
-      ctx.font = "14px ui-monospace, Consolas, monospace";
-      ctx.fillText(`[${ev.evidence_id}] ${ev.modality} — ${ev.view}`, 24, 48);
-      const vals = ev.raw_metrics && ev.raw_metrics.values ? JSON.stringify(ev.raw_metrics.values, null, 2) : ev.finding_summary;
-      vals.split("\n").forEach((line, i) => ctx.fillText(line.slice(0, 58), 24, 84 + i * 22));
-      $("viewerCaption").textContent = `[${ev.evidence_id}] ${ev.finding_summary}`;
+      $("filmEmpty").style.display = "none";
+      c.style.display = "block";
+      c.width = 540;
+      c.height = 300;
+      ctx.fillStyle = "#111";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = "#fff";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(`${ev.evidence_id} ${ev.view}`, 20, 40);
+      const lines = ev.raw_metrics && ev.raw_metrics.values
+        ? Object.entries(ev.raw_metrics.values).map(([k, v]) => `${k}: ${v}`)
+        : [ev.finding_summary];
+      lines.forEach((line, i) => ctx.fillText(line, 20, 76 + i * 24));
+      $("viewerCaption").textContent = `${ev.evidence_id}: ${ev.finding_summary}`;
       return;
     }
 
@@ -474,98 +311,88 @@
       url = `/api/assets/${currentCase.case_id}/${ev.study_id}?slice_index=${activeCtSlice}&window=${activeCtWindow}`;
     }
 
+    // Clear previous study immediately while next image loads (prevents stale CT/image overlap)
+    c.style.display = "none";
+    $("filmEmpty").style.display = "block";
+    $("filmEmpty").textContent = `Loading ${ev.evidence_id}...`;
+
     const img = new Image();
     img.onload = () => {
+      if (token !== renderSeq) return;
+      $("filmEmpty").style.display = "none";
+      c.style.display = "block";
       c.width = img.naturalWidth || 512;
       c.height = img.naturalHeight || 512;
       ctx.clearRect(0, 0, c.width, c.height);
       ctx.drawImage(img, 0, 0, c.width, c.height);
 
       const drawRoi = () => {
+        if (token !== renderSeq) return;
         if ($("roiToggle").checked && ev.roi) {
           const r = ev.roi;
           const x = r.xmin * c.width, y = r.ymin * c.height;
           const w = (r.xmax - r.xmin) * c.width, h = (r.ymax - r.ymin) * c.height;
           ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = Math.max(2, c.width * 0.004);
           ctx.strokeRect(x, y, w, h);
-
           if (r.contour && r.contour.length > 2) {
             ctx.beginPath();
             ctx.moveTo(r.contour[0][0] * c.width, r.contour[0][1] * c.height);
-            for (let i = 1; i < r.contour.length; i++) {
-              ctx.lineTo(r.contour[i][0] * c.width, r.contour[i][1] * c.height);
-            }
+            for (let i = 1; i < r.contour.length; i++) ctx.lineTo(r.contour[i][0] * c.width, r.contour[i][1] * c.height);
             ctx.closePath();
             ctx.strokeStyle = "#22c55e";
-            ctx.lineWidth = 2;
+            ctx.lineWidth = Math.max(1.8, c.width * 0.0035);
             ctx.stroke();
           }
-          ctx.fillStyle = "rgba(0,0,0,0.75)";
-          ctx.fillRect(x, Math.max(0, y - 20), Math.max(120, r.label.length * 8), 18);
-          ctx.fillStyle = "#facc15";
-          ctx.font = "12px ui-monospace, Consolas, monospace";
-          ctx.fillText(`${ev.evidence_id}: ${r.label} (${r.confidence.toFixed(2)})`, x + 4, Math.max(13, y - 6));
         }
       };
 
       if ($("heatToggle").checked && ev.heatmap_url) {
         const hm = new Image();
-        hm.onload = () => { ctx.drawImage(hm, 0, 0, c.width, c.height); drawRoi(); };
+        hm.onload = () => { if (token !== renderSeq) return; ctx.drawImage(hm, 0, 0, c.width, c.height); drawRoi(); };
         hm.onerror = drawRoi;
         hm.src = ev.heatmap_url + "?t=" + Date.now();
       } else {
         drawRoi();
       }
     };
+    img.onerror = () => {
+      if (token !== renderSeq) return;
+      $("filmEmpty").textContent = `Could not load image for ${ev.evidence_id}.`;
+    };
     img.src = url;
-    $("viewerCaption").textContent = `[${ev.evidence_id}] ${ev.modality} (${ev.view}) — ${ev.finding_summary}`;
+    $("viewerCaption").textContent = `${ev.evidence_id}: ${ev.finding_summary}`;
   }
 
   async function approveCase() {
     if (!currentCase || !currentRun) return;
-    const payload = {
-      doctor_name: $("docName").value,
-      doctor_license_id: $("docLicense").value,
-      conflict_resolution_note: $("conflictNote").value || null,
-    };
     const resp = await fetch(`/api/cases/${currentCase.case_id}/approve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        doctor_name: $("docName").value,
+        doctor_license_id: $("docLicense").value,
+        conflict_resolution_note: $("conflictNote").value || null,
+      }),
     });
     const data = await resp.json();
-    if (!resp.ok) {
-      alert(data.detail || "Approval blocked.");
-      return;
-    }
-    $("approvalStatus").textContent = `Approved by ${data.doctor_name}`;
+    if (!resp.ok) { alert(data.detail || "Approval required."); return; }
+    $("approvalStatus").textContent = `Signed by ${data.doctor_name}`;
     $("pdfBtn").disabled = false;
   }
 
-  function downloadPdf() {
-    if (!currentCase) return;
-    const lang = $("pdfLang").value;
-    window.open(`/api/cases/${currentCase.case_id}/patient-pdf?lang=${encodeURIComponent(lang)}`, "_blank");
-  }
-
-  async function showAudit() {
-    if (!currentCase) return;
-    const data = await fetch(`/api/cases/${currentCase.case_id}/audit`).then(r => r.json());
-    $("auditContent").textContent = JSON.stringify(data, null, 2);
-    $("auditModal").style.display = "block";
-  }
-
   $("caseSelect").onchange = (e) => loadCase(e.target.value);
-  $("runBtn").onclick = runAgentSSE;
+  $("runBtn").onclick = runAnalysis;
   $("roiToggle").onchange = drawActiveEvidence;
   $("heatToggle").onchange = drawActiveEvidence;
   $("approveBtn").onclick = approveCase;
-  $("pdfBtn").onclick = downloadPdf;
-  $("auditBtn").onclick = showAudit;
-  $("closeAuditBtn").onclick = () => { $("auditModal").style.display = "none"; };
+  $("pdfBtn").onclick = () => currentCase && window.open(`/api/cases/${currentCase.case_id}/patient-pdf?lang=${encodeURIComponent($("pdfLang").value)}`, "_blank");
   document.querySelectorAll(".win-btn").forEach(btn => {
-    btn.onclick = () => { activeCtWindow = btn.dataset.win; highlightWinBtn(); drawActiveEvidence(); };
+    btn.onclick = () => {
+      activeCtWindow = btn.dataset.win;
+      document.querySelectorAll(".win-btn").forEach(b => b.classList.toggle("active", b.dataset.win === activeCtWindow));
+      drawActiveEvidence();
+    };
   });
   $("sliceSlider").oninput = (e) => {
     activeCtSlice = parseInt(e.target.value, 10);

@@ -370,7 +370,7 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 key_pathology=key_path,
                 confidence=round(max(vlm_res["confidence"], cxr_res["confidence"]), 3),
                 roi=roi_obj,
-                raw_metrics={"cxr_probs": cxr_res["top_findings"]},
+                raw_metrics={"cxr_probs": cxr_res["top_findings"], "vlm_backend": vlm_res.get("backend"), "cxr_backend": cxr_res.get("backend")},
             )
             evidence.append(ev)
             evidence_paths[ev_id] = fetched["image_path"]
@@ -475,7 +475,7 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 key_pathology=vlm_res["key_pathology"],
                 confidence=vlm_res["confidence"],
                 roi=roi_obj,
-                raw_metrics={"ct_meta": ct_fetch["ct_meta"]},
+                raw_metrics={"ct_meta": ct_fetch["ct_meta"], "vlm_backend": vlm_res.get("backend")},
             )
             evidence.append(ev)
             evidence_paths[ev_id] = ct_fetch["image_path"]
@@ -540,7 +540,7 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 key_pathology=key_path,
                 confidence=conf,
                 roi=None,
-                raw_metrics={"values": sdata.get("values", {})},
+                raw_metrics={"values": sdata.get("values", {}), "vlm_backend": vlm_res.get("backend") if modality == "PATHOLOGY" and pl_fetch.get("image_path") else "structured-lab"},
             )
             evidence.append(ev)
             evidence_paths[ev_id] = pl_fetch.get("image_path")
@@ -843,6 +843,23 @@ def run_case_agent(
 
     if settings.enable_replay_cache:
         store.save_replay_cache(result)
+
+    # Persist full structured execution trace to disk (keeps clinical UI uncluttered)
+    trace_path = safety.audit_dir / f"{case_id}_trace.json"
+    trace_path.write_text(
+        json.dumps(
+            {
+                "case_id": case_id,
+                "runtime_mode": telemetry.runtime_mode,
+                "telemetry": telemetry.model_dump(),
+                "tool_calls": [tc.model_dump() for tc in result.tool_calls],
+                "verification": result.verification.model_dump(),
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
 
     safety.record_audit(
         case_id=case_id,
