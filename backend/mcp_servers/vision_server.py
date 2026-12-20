@@ -37,7 +37,7 @@ def analyze_medical_image(
     clinical_question: str,
     image_path: str | None = None,
 ) -> dict[str, Any]:
-    """Run MedGemma-4B-it specialist analysis on CXR, windowed CT slice, or pathology image."""
+    """Run MedGemma-1.5-4B-it specialist analysis on CXR, windowed CT slice, or pathology image."""
     study = _store.get_study(case_id, study_id)
     resolved = Path(image_path) if image_path else _store.resolve_study_path(case_id, study_id)
     if resolved is None:

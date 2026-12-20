@@ -175,12 +175,44 @@ def _make_distractor_image(out_path: Path, label: str) -> None:
     img.save(out_path)
 
 
+def _pick_openi_cases(openi_dir: Path | None) -> dict[str, Path]:
+    """Select real downloaded Open-i cases by category tag for swapping into Golden Cases."""
+    picked: dict[str, Path] = {}
+    if not openi_dir or not openi_dir.exists():
+        return picked
+    for meta_file in sorted(openi_dir.glob("*/openi_meta.json")):
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        case_dir = meta_file.parent
+        tag = meta.get("category_tag", "other")
+        has_pa = (case_dir / "pa.png").exists()
+        has_lat = (case_dir / "lateral.png").exists()
+        if not has_pa:
+            continue
+        if tag == "opacity" and has_lat and "opacity_paired" not in picked:
+            picked["opacity_paired"] = case_dir
+        elif tag == "opacity" and "opacity_pa" not in picked and case_dir != picked.get("opacity_paired"):
+            picked["opacity_pa"] = case_dir
+        elif tag == "nodule" and "nodule_pa" not in picked:
+            picked["nodule_pa"] = case_dir
+        elif tag == "normal" and has_lat and "normal_paired" not in picked:
+            picked["normal_paired"] = case_dir
+        elif tag == "normal" and "normal_pa" not in picked and case_dir != picked.get("normal_paired"):
+            picked["normal_pa"] = case_dir
+    return picked
+
+
 def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
+    import shutil
+
     cases_dir.mkdir(parents=True, exist_ok=True)
-    using_real_openi = bool(openi_dir and openi_dir.exists() and list(openi_dir.glob("*/pa.png")))
+    picked = _pick_openi_cases(openi_dir)
+    using_real_openi = bool(picked)
 
     provenance_suffix = (
-        "Curated multi-source demonstration case (real NIH Open-i CXR + TCIA/TCGA-LUAD schema)."
+        "Curated multi-source demonstration case using real NIH Open-i radiographs (PA/Lateral) + HU CT/pathology schema."
         if using_real_openi
         else "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for NIH Open-i & TCGA-LUAD swap)."
     )
@@ -189,9 +221,18 @@ def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
     # CASE-001: Multi-View (PA + Lateral) + Longitudinal (Prior CXR) -> SUPPORTED
     # ------------------------------------------------------------------
     c1_dir = cases_dir / "CASE-001"
-    _make_cxr_phantom(c1_dir / "pa.png", view="PA", lesion="rll_consolidation", seed=11)
-    _make_cxr_phantom(c1_dir / "lateral.png", view="LATERAL", lesion="rll_consolidation", seed=12)
-    _make_cxr_phantom(c1_dir / "prior_pa.png", view="PA", lesion=None, seed=13)
+    c1_dir.mkdir(parents=True, exist_ok=True)
+    if "opacity_paired" in picked:
+        shutil.copyfile(picked["opacity_paired"] / "pa.png", c1_dir / "pa.png")
+        shutil.copyfile(picked["opacity_paired"] / "lateral.png", c1_dir / "lateral.png")
+    else:
+        _make_cxr_phantom(c1_dir / "pa.png", view="PA", lesion="rll_consolidation", seed=11)
+        _make_cxr_phantom(c1_dir / "lateral.png", view="LATERAL", lesion="rll_consolidation", seed=12)
+    prior_src = picked.get("normal_pa") or picked.get("normal_paired")
+    if prior_src:
+        shutil.copyfile(prior_src / "pa.png", c1_dir / "prior_pa.png")
+    else:
+        _make_cxr_phantom(c1_dir / "prior_pa.png", view="PA", lesion=None, seed=13)
     _make_distractor_image(c1_dir / "distractor_ecg.png", "Distractor: Baseline ECG")
     _make_distractor_image(c1_dir / "distractor_foot.png", "Distractor: 2023 Foot XR")
     _make_distractor_image(c1_dir / "distractor_us.png", "Distractor: Abdominal US")
@@ -337,7 +378,12 @@ def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
     # CASE-002: Multi-Modal (PA CXR + Multi-Window CT + Pathology) -> SUPPORTED
     # ------------------------------------------------------------------
     c2_dir = cases_dir / "CASE-002"
-    _make_cxr_phantom(c2_dir / "pa.png", view="PA", lesion="rul_nodule", seed=21)
+    c2_dir.mkdir(parents=True, exist_ok=True)
+    nodule_src = picked.get("nodule_pa") or picked.get("opacity_pa")
+    if nodule_src:
+        shutil.copyfile(nodule_src / "pa.png", c2_dir / "pa.png")
+    else:
+        _make_cxr_phantom(c2_dir / "pa.png", view="PA", lesion="rul_nodule", seed=21)
     _make_ct_hu_volume(c2_dir / "ct_volume.npy", has_nodule=True, seed=22)
     _make_pathology_patch(c2_dir / "pathology.png", seed=23)
     _make_distractor_image(c2_dir / "distractor_ecg.png", "Distractor: Routine ECG")
@@ -475,8 +521,16 @@ def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
     # CASE-003: Cross-Modal Conflict Showcase -> CONFLICTING (Safety)
     # ------------------------------------------------------------------
     c3_dir = cases_dir / "CASE-003"
-    _make_cxr_phantom(c3_dir / "pa.png", view="PA", lesion="superimposition_artifact", seed=31)
-    _make_cxr_phantom(c3_dir / "lateral.png", view="LATERAL", lesion=None, seed=32)
+    c3_dir.mkdir(parents=True, exist_ok=True)
+    c3_pa_src = picked.get("opacity_pa") or picked.get("opacity_paired")
+    if c3_pa_src:
+        shutil.copyfile(c3_pa_src / "pa.png", c3_dir / "pa.png")
+    else:
+        _make_cxr_phantom(c3_dir / "pa.png", view="PA", lesion="superimposition_artifact", seed=31)
+    if "normal_paired" in picked:
+        shutil.copyfile(picked["normal_paired"] / "lateral.png", c3_dir / "lateral.png")
+    else:
+        _make_cxr_phantom(c3_dir / "lateral.png", view="LATERAL", lesion=None, seed=32)
     _make_ct_hu_volume(c3_dir / "ct_volume.npy", has_nodule=False, seed=33)
     _make_distractor_image(c3_dir / "distractor_ecg.png", "Distractor: Normal ECG")
     _make_distractor_image(c3_dir / "distractor_us.png", "Distractor: Renal US")

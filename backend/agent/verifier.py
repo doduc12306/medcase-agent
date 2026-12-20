@@ -87,7 +87,16 @@ def verify_case_evidence(
     fetched_modalities = {_authority_key(e) for e in evidence}
     missing: list[str] = []
     has_suspicious_pa = any(
-        _authority_key(e) == "CXR_PA" and e.finding_polarity == "positive" for e in evidence
+        _authority_key(e) == "CXR_PA"
+        and (
+            e.finding_polarity == "positive"
+            or (
+                e.finding_polarity == "indeterminate"
+                and any(k in case.patient.chief_complaint.lower() for k in ("cough", "dyspnea", "hemoptysis", "fever"))
+            )
+            or max((e.raw_metrics.get("cxr_probs") or {}).values(), default=0.0) >= 0.55
+        )
+        for e in evidence
     )
     pa_mentions_nodule = any(
         _authority_key(e) == "CXR_PA"

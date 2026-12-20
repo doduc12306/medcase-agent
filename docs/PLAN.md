@@ -36,8 +36,8 @@ All 3 FastMCP servers (`retrieval_server`, `vision_server`, `verification_server
 
 | Component | Model / Library | Target Device (`colab` / `local-gpu`) | Role |
 | :--- | :--- | :--- | :--- |
-| **Orchestrator** | `Qwen/Qwen2.5-7B-Instruct` (4-bit / vLLM / Ollama / OpenAI-compatible API) | GPU (~5.5-6.5 GB) or API | Plans selective retrieval and synthesizes evidence-grounded reports |
-| **Medical VLM** | `google/medgemma-4b-it` (4-bit NF4 or `bf16` on A100) | GPU (~3.5 GB 4-bit / ~8.5 GB bf16) | Analyzes CXR, windowed CT slices (including normalized ROI boxes), and pathology patches |
+| **Orchestrator** | `qwen3:8b` via Ollama *(or `qwen3:14b` on A100 40GB / OpenAI-compatible API)* | GPU (~5.2 GB) or API | Plans selective retrieval and synthesizes evidence-grounded reports |
+| **Medical VLM** | `google/medgemma-1.5-4b-it` *(4-bit NF4 ~3.5 GB; or `bf16` ~8.5 GB on A100)* | GPU (~3.5 GB 4-bit / ~8.5 GB bf16) | Analyzes CXR (including longitudinal), windowed CT slices (with ROI boxes), and pathology patches |
 | **CXR Classifier + Heatmap** | `TorchXRayVision` (`densenet121-res224-all`) + Grad-CAM | GPU (~0.3 GB) or CPU | 18 thoracic pathology probabilities + Grad-CAM heatmap & seed ROI box |
 | **Lesion Segmenter** | `MedSAM` (ViT-B) | GPU (~0.8 GB) or CPU | Refines lesion contour from CXR Grad-CAM box or CT VLM/blob candidate box |
 | **Cross-Modal Scorer** | `BiomedCLIP` (`PubMedBERT_256-vit_base_patch16_224`) | **CPU** in `LOW_VRAM_MODE` (0 GB VRAM) / GPU on A100 | Computes relative image-text margin for verification |

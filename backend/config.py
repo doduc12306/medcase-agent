@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -33,7 +34,7 @@ class Settings(BaseSettings):
     # Hugging Face / model identifiers
     hf_token: str = Field(default="")
     hf_home: str = Field(default="")
-    medgemma_model_id: str = Field(default="google/medgemma-4b-it")
+    medgemma_model_id: str = Field(default="google/medgemma-1.5-4b-it")
     biomedclip_model_id: str = Field(
         default="hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224"
     )
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
     # OpenAI-compatible Orchestrator LLM (Ollama / vLLM / Gemini / OpenAI)
     llm_base_url: str = Field(default="http://localhost:11434/v1")
     llm_api_key: str = Field(default="ollama")
-    llm_model: str = Field(default="qwen2.5:7b-instruct")
+    llm_model: str = Field(default="qwen3:8b")
 
     # Paths
     data_dir: Path = Field(default=PROJECT_ROOT / "data")
@@ -73,4 +74,9 @@ def get_settings() -> Settings:
     settings = Settings()
     settings.replay_cache_dir.mkdir(parents=True, exist_ok=True)
     settings.audit_log_dir.mkdir(parents=True, exist_ok=True)
+    # Propagate HF_TOKEN / HF_HOME from .env into process env so open_clip & huggingface_hub also authenticate
+    if settings.hf_token and not os.environ.get("HF_TOKEN"):
+        os.environ["HF_TOKEN"] = settings.hf_token
+    if settings.hf_home and not os.environ.get("HF_HOME"):
+        os.environ["HF_HOME"] = settings.hf_home
     return settings

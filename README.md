@@ -35,7 +35,7 @@ uvicorn backend.api.main:app --reload --port 8000
 
 Open `notebooks/colab_pro_benchmark.ipynb` in Google Colab Pro to:
 1. Mount Google Drive for persistent Hugging Face model caching.
-2. Run real GPU inference (`Qwen2.5-7B-Instruct` + `MedGemma-4B-it` + `TorchXRayVision` + `MedSAM` + `BiomedCLIP`).
+2. Run real GPU inference (`Qwen3-8B` via Ollama + `MedGemma-1.5-4B-it` + `TorchXRayVision` + `MedSAM` + `BiomedCLIP`).
 3. Expose the live FastAPI + HTML viewer via `cloudflared` tunnel.
 4. Execute the multi-case benchmark (`scripts/run_benchmark.py`) and export CSV + PNG charts.
 # medcase-agent

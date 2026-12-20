@@ -2,7 +2,7 @@
   "case_id": "CASE-003",
   "title": "Suspected Pneumonia vs. Anatomical Superimposition (Cross-Modal Conflict)",
   "scenario_tag": "Cross-Modal Conflict (Safety Showcase)",
-  "provenance_disclosure": "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for NIH Open-i & TCGA-LUAD swap).",
+  "provenance_disclosure": "Curated multi-source demonstration case using real NIH Open-i radiographs (PA/Lateral) + HU CT/pathology schema.",
   "patient": {
     "anonymized_id": "ANON-THOR-003",
     "age": 47,

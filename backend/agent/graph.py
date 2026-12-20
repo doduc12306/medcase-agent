@@ -36,14 +36,16 @@ def _emit(state: CaseDiagnosisState, event: AgentStepEvent) -> None:
 
 
 def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
-    """Optional OpenAI-compatible LLM call used in colab / local-gpu / hybrid modes."""
+    """Optional OpenAI-compatible LLM call used in colab / local-gpu / hybrid modes (supports Qwen3 & Qwen2.5)."""
     settings = get_settings()
     if not settings.use_remote_llm:
         return None
     try:
+        import re
         from openai import OpenAI
 
-        client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=25.0)
+        client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=30.0)
+        extra_body = {"think": False} if "qwen3" in settings.llm_model.lower() else None
         resp = client.chat.completions.create(
             model=settings.llm_model,
             messages=[
@@ -51,9 +53,12 @@ def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, An
                 {"role": "user", "content": user_prompt},
             ],
             temperature=0.1,
-            max_tokens=400,
+            max_tokens=450,
+            extra_body=extra_body,
         )
         content = resp.choices[0].message.content or ""
+        # Strip <think>...</think> blocks emitted by reasoning models like Qwen3
+        content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
         start = content.find("{")
         end = content.rfind("}")
         if start != -1 and end > start:

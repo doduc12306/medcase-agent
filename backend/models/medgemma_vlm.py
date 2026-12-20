@@ -60,16 +60,18 @@ def _validate_normalized_box(box: Any, label: str, confidence: float) -> ROIBox 
 
 class MedGemmaVLM:
     """
-    Specialist medical VLM wrapper around google/medgemma-4b-it.
+    Specialist medical VLM wrapper (default: google/medgemma-1.5-4b-it; also supports
+    medgemma-4b-it and medgemma-2-* via MEDGEMMA_MODEL_ID).
     Supports:
-      - CXR (PA / Lateral / Prior) interpretation
+      - CXR (PA / Lateral / Prior longitudinal) interpretation
       - CT windowed slice interpretation + normalized lesion ROI coordinates for MedSAM
       - Histopathology (H&E patch) interpretation
     """
 
     def _load_real_model(self, device: str) -> tuple[Any, Any]:
         import torch
-        from transformers import AutoModelForImageTextToText, AutoProcessor
+        import transformers
+        from transformers import AutoProcessor
 
         settings = get_settings()
         token = settings.hf_token or None
@@ -91,7 +93,14 @@ class MedGemmaVLM:
         else:
             kwargs["torch_dtype"] = torch.float32
 
-        model = AutoModelForImageTextToText.from_pretrained(settings.medgemma_model_id, **kwargs)
+        # Supports MedGemma 1.0, MedGemma 1.5 (AutoModelForImageTextToText), and MedGemma 2 (AutoModelForMultimodalLM)
+        model_cls = (
+            getattr(transformers, "AutoModelForMultimodalLM", None)
+            if "medgemma-2" in settings.medgemma_model_id.lower()
+            else None
+        ) or transformers.AutoModelForImageTextToText
+
+        model = model_cls.from_pretrained(settings.medgemma_model_id, **kwargs)
         model.eval()
         return processor, model
 
@@ -117,8 +126,9 @@ class MedGemmaVLM:
     def _analyze_real(self, image_path: Path, modality: str, clinical_question: str) -> dict[str, Any]:
         import torch
 
+        settings = get_settings()
         vram = get_vram_manager()
-        processor, model = vram.get_or_load("medgemma-4b-it", self._load_real_model)
+        processor, model = vram.get_or_load(settings.medgemma_model_id, self._load_real_model)
 
         box_instruction = (
             'Also provide "roi_box": [ymin, xmin, ymax, xmax] normalized in [0.0, 1.0] if a focal lesion is visible, else null.'
@@ -175,7 +185,7 @@ class MedGemmaVLM:
             "finding_polarity": polarity,
             "confidence": round(max(0.0, min(1.0, confidence)), 3),
             "proposed_roi": roi.model_dump() if roi else None,
-            "backend": "google/medgemma-4b-it",
+            "backend": settings.medgemma_model_id,
         }
 
     def _analyze_mock(
@@ -196,5 +206,5 @@ class MedGemmaVLM:
             "finding_polarity": mock_vlm.get("finding_polarity", "negative"),
             "confidence": float(mock_vlm.get("confidence", 0.87)),
             "proposed_roi": roi.model_dump() if roi else None,
-            "backend": "mock-medgemma-4b-it",
+            "backend": f"mock-{get_settings().medgemma_model_id}",
         }
