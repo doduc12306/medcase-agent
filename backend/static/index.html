@@ -8,7 +8,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; font-size: 13px; color: #111; background: #fff; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #ddd; }
-    main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 360px; height: calc(100vh - 45px); }
+    main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 380px; height: calc(100vh - 45px); }
     aside, section { overflow-y: auto; padding: 12px; }
     .left { border-right: 1px solid #ddd; }
     .right { border-left: 1px solid #ddd; }
@@ -25,12 +25,14 @@
     .viewer { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #ddd; background: #000; margin: 8px 0; overflow: hidden; }
     #viewerCanvas { max-width: 100%; max-height: 100%; display: none; }
     .conflict { border: 1px solid #c00; padding: 8px; margin-bottom: 10px; color: #900; }
-    textarea { width: 100%; min-height: 54px; resize: vertical; }
+    textarea { width: 100%; min-height: 48px; resize: vertical; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
     th, td { border-bottom: 1px solid #eee; padding: 4px; text-align: left; }
     ul { padding-left: 16px; margin: 6px 0; }
     li { margin-bottom: 5px; }
     .cite { margin-left: 4px; padding: 1px 5px; font-size: 11px; }
+    .field-lbl { font-size: 12px; color: #444; margin: 6px 0 3px; }
+    .qa-item { border-top: 1px solid #eee; padding-top: 6px; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -90,17 +92,38 @@
         <div class="muted">Findings and verification will appear after analysis.</div>
       </div>
 
+      <div id="chatSection" class="block" style="display:none;">
+        <div style="font-weight:600; margin-bottom:6px;">Ask about this case</div>
+        <div class="row" style="margin-bottom:6px;">
+          <button type="button" class="qa-quick" data-q="Why did the system reach this verification verdict?">Why this verdict?</button>
+          <button type="button" class="qa-quick" data-q="Which clinical guidelines apply to this case?">Guidelines</button>
+        </div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="Ask about [E1], [E2], CT, or conflict..." style="flex:1; min-width:0;" />
+          <button id="chatBtn" type="button">Ask</button>
+        </div>
+        <div id="chatOutput"></div>
+      </div>
+
       <div class="block">
-        <div style="font-weight:600; margin-bottom:6px;">Physician sign-off</div>
+        <div style="font-weight:600; margin-bottom:6px;">Physician review &amp; sign-off</div>
         <div class="row" style="margin-bottom:6px;">
           <input id="docName" type="text" value="Dr. A. Chan" placeholder="Physician name" style="flex:1; min-width:0;" />
           <input id="docLicense" type="text" value="HKMC-88412" placeholder="License" style="width:110px;" />
         </div>
-        <div id="conflictNoteWrap" style="display:none; margin-bottom:6px;">
+
+        <div class="field-lbl">Final impression (editable before sign-off)</div>
+        <textarea id="editImpression" placeholder="AI draft will appear here for physician review/editing..."></textarea>
+
+        <div class="field-lbl">Patient follow-up instructions (optional override for PDF)</div>
+        <textarea id="editInstructions" placeholder="Leave blank to use default instructions, or type custom patient advice..."></textarea>
+
+        <div id="conflictNoteWrap" style="display:none; margin-top:6px;">
           <div style="color:#900; margin-bottom:3px;">Conflict resolution note (required)</div>
           <textarea id="conflictNote" placeholder="Enter resolution note before approval."></textarea>
         </div>
-        <div class="row" style="margin-bottom:10px;">
+
+        <div class="row" style="margin:8px 0 10px;">
           <button id="approveBtn" type="button" disabled>Approve &amp; sign</button>
           <span id="approvalStatus" class="muted">Pending</span>
         </div>
@@ -165,6 +188,11 @@
     $("filmEmpty").textContent = "Run analysis to view retrieved imaging.";
     $("viewerCaption").textContent = "";
     $("assessmentSection").innerHTML = `<div class="muted">Findings and verification will appear after analysis.</div>`;
+    $("chatSection").style.display = "none";
+    $("chatOutput").innerHTML = "";
+    $("chatInput").value = "";
+    $("editImpression").value = "";
+    $("editInstructions").value = "";
     $("approveBtn").disabled = true;
     $("pdfBtn").disabled = true;
     $("conflictNoteWrap").style.display = "none";
@@ -251,12 +279,44 @@
     }
     $("assessmentSection").innerHTML = html;
 
+    // Show contextual follow-up Q&A & prefill editable impression draft
+    $("chatSection").style.display = "block";
+    $("editImpression").value = r.primary_diagnosis;
+
     $("approveBtn").disabled = false;
     $("conflictNoteWrap").style.display = v.has_conflict_alert ? "block" : "none";
     $("pdfBtn").disabled = !res.is_approved;
     $("approvalStatus").textContent = res.is_approved ? `Signed by ${res.approval_doctor}` : "Pending";
 
     if (res.evidence.length > 0) selectEvidence(res.evidence[0].evidence_id);
+  }
+
+  async function askQuestion(overrideText) {
+    if (!currentCase || !currentRun) return;
+    const q = (overrideText || $("chatInput").value || "").trim();
+    if (!q) return;
+    $("chatBtn").disabled = true;
+    $("chatBtn").textContent = "...";
+    try {
+      const resp = await fetch(`/api/cases/${currentCase.case_id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) { alert(data.detail || "Could not answer."); return; }
+      const citeBtns = (data.cited_evidence_ids || [])
+        .map(id => `<button type="button" class="cite" onclick="selectEvidence('${id}')">${id}</button>`)
+        .join("");
+      const div = document.createElement("div");
+      div.className = "qa-item";
+      div.innerHTML = `<div class="muted"><strong>Q:</strong> ${data.question}</div><div>${data.answer}${citeBtns}</div>`;
+      $("chatOutput").prepend(div);
+      $("chatInput").value = "";
+    } finally {
+      $("chatBtn").disabled = false;
+      $("chatBtn").textContent = "Ask";
+    }
   }
 
   function selectEvidence(evidenceId) {
@@ -311,7 +371,6 @@
       url = `/api/assets/${currentCase.case_id}/${ev.study_id}?slice_index=${activeCtSlice}&window=${activeCtWindow}`;
     }
 
-    // Clear previous study immediately while next image loads (prevents stale CT/image overlap)
     c.style.display = "none";
     $("filmEmpty").style.display = "block";
     $("filmEmpty").textContent = `Loading ${ev.evidence_id}...`;
@@ -366,18 +425,25 @@
 
   async function approveCase() {
     if (!currentCase || !currentRun) return;
+    const editedImp = ($("editImpression").value || "").trim();
+    const aiDraft = (currentRun.report.primary_diagnosis || "").trim();
+    const overrideImp = editedImp && editedImp !== aiDraft ? editedImp : null;
+    const overrideInst = ($("editInstructions").value || "").trim() || null;
+
     const resp = await fetch(`/api/cases/${currentCase.case_id}/approve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         doctor_name: $("docName").value,
         doctor_license_id: $("docLicense").value,
+        clinical_override_impression: overrideImp,
+        patient_instructions_override: overrideInst,
         conflict_resolution_note: $("conflictNote").value || null,
       }),
     });
     const data = await resp.json();
     if (!resp.ok) { alert(data.detail || "Approval required."); return; }
-    $("approvalStatus").textContent = `Signed by ${data.doctor_name}`;
+    $("approvalStatus").textContent = `Signed by ${data.doctor_name}` + (overrideImp || overrideInst ? " (edited)" : "");
     $("pdfBtn").disabled = false;
   }
 
@@ -386,6 +452,9 @@
   $("roiToggle").onchange = drawActiveEvidence;
   $("heatToggle").onchange = drawActiveEvidence;
   $("approveBtn").onclick = approveCase;
+  $("chatBtn").onclick = () => askQuestion();
+  $("chatInput").onkeydown = (e) => { if (e.key === "Enter") askQuestion(); };
+  document.querySelectorAll(".qa-quick").forEach(btn => { btn.onclick = () => askQuestion(btn.dataset.q); });
   $("pdfBtn").onclick = () => currentCase && window.open(`/api/cases/${currentCase.case_id}/patient-pdf?lang=${encodeURIComponent($("pdfLang").value)}`, "_blank");
   document.querySelectorAll(".win-btn").forEach(btn => {
     btn.onclick = () => {

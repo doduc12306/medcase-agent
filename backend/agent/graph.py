@@ -36,28 +36,59 @@ def _emit(state: CaseDiagnosisState, event: AgentStepEvent) -> None:
 
 
 def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
-    """Optional OpenAI-compatible LLM call used in colab / local-gpu / hybrid modes (supports Qwen3 & Qwen2.5)."""
+    """
+    Optional Orchestrator LLM call used in colab / local-gpu / hybrid modes.
+    Uses native Ollama `/api/chat` with `think: false` and `num_ctx: 4096` when talking to Ollama
+    (prevents slow 30s Qwen3 thinking & huge 40k KV-cache allocations), and OpenAI-compatible
+    API otherwise (Gemini / OpenAI / vLLM).
+    """
     settings = get_settings()
     if not settings.use_remote_llm:
         return None
     try:
         import re
-        from openai import OpenAI
+        import httpx
 
-        client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=30.0)
-        is_qwen3 = "qwen3" in settings.llm_model.lower()
-        effective_user = f"/no_think\n{user_prompt}" if is_qwen3 else user_prompt
-        resp = client.chat.completions.create(
-            model=settings.llm_model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": effective_user},
-            ],
-            temperature=0.1,
-            max_tokens=450,
-        )
-        content = resp.choices[0].message.content or ""
-        # Strip <think>...</think> blocks emitted by reasoning models like Qwen3
+        base = settings.llm_base_url.rstrip("/")
+        is_ollama = ("11434" in base) or (settings.llm_api_key.lower() == "ollama")
+
+        if is_ollama:
+            ollama_root = base[:-3] if base.endswith("/v1") else base
+            resp = httpx.post(
+                f"{ollama_root}/api/chat",
+                json={
+                    "model": settings.llm_model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "stream": False,
+                    "think": False,
+                    "keep_alive": "30m",
+                    "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 320},
+                },
+                timeout=30.0,
+            )
+            resp.raise_for_status()
+            content = resp.json().get("message", {}).get("content", "") or ""
+        else:
+            from openai import OpenAI
+
+            client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=30.0)
+            is_qwen3 = "qwen3" in settings.llm_model.lower()
+            effective_user = f"/no_think\n{user_prompt}" if is_qwen3 else user_prompt
+            resp = client.chat.completions.create(
+                model=settings.llm_model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": effective_user},
+                ],
+                temperature=0.1,
+                max_tokens=360,
+            )
+            content = resp.choices[0].message.content or ""
+
+        # Strip any residual <think>...</think> blocks emitted by reasoning models
         content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
         start = content.find("{")
         end = content.rfind("}")
@@ -892,6 +923,9 @@ def run_case_agent(
             "peak_vram_mb": telemetry.peak_vram_mb,
         },
     )
+
+    if settings.unload_after_run:
+        get_vram_manager().unload_all(include_ollama=False)
 
     if event_sink:
         event_sink(

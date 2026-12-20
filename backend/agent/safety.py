@@ -89,6 +89,7 @@ class SafetyManager:
         case_id: str,
         request: ApprovalRequest,
         had_conflict_alert: bool,
+        ai_draft_diagnosis: str | None = None,
     ) -> ApprovalRecord:
         note = (request.conflict_resolution_note or "").strip()
         if had_conflict_alert and not note:
@@ -97,6 +98,9 @@ class SafetyManager:
                 "from the reviewing physician is mandatory before sign-off."
             )
 
+        override_imp = (request.clinical_override_impression or "").strip() or None
+        override_inst = (request.patient_instructions_override or "").strip() or None
+
         record = ApprovalRecord(
             case_id=case_id,
             approved=True,
@@ -104,8 +108,10 @@ class SafetyManager:
             doctor_license_id=request.doctor_license_id.strip(),
             approved_at_utc=datetime.now(timezone.utc).isoformat(),
             had_conflict_alert=had_conflict_alert,
+            ai_draft_diagnosis=ai_draft_diagnosis,
             conflict_resolution_note=note or None,
-            clinical_override_impression=(request.clinical_override_impression or "").strip() or None,
+            clinical_override_impression=override_imp,
+            patient_instructions_override=override_inst,
         )
         self._approval_file(case_id).write_text(record.model_dump_json(indent=2), encoding="utf-8")
         self.record_audit(
@@ -114,8 +120,11 @@ class SafetyManager:
             actor=f"{record.doctor_name} ({record.doctor_license_id})",
             details={
                 "had_conflict_alert": had_conflict_alert,
+                "ai_draft_diagnosis": ai_draft_diagnosis,
+                "physician_edited_draft": bool(override_imp or override_inst),
                 "conflict_resolution_note": record.conflict_resolution_note,
                 "clinical_override_impression": record.clinical_override_impression,
+                "patient_instructions_override": record.patient_instructions_override,
             },
         )
         return record

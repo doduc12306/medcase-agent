@@ -90,7 +90,8 @@ class MedGemmaVLM:
             logger.warning("Corrupt cached tokenizer JSON detected for %s; forcing clean re-download", model_ref)
             processor = AutoProcessor.from_pretrained(model_ref, token=token, force_download=True)
 
-        kwargs: dict[str, Any] = {**load_opts, "device_map": "auto" if device == "cuda" else None}
+        # Pin explicitly to GPU 0 when on CUDA (prevents accelerate `device_map='auto'` silent CPU offload!)
+        kwargs: dict[str, Any] = {**load_opts, "device_map": {"": 0} if device == "cuda" else None}
 
         if device == "cuda" and settings.low_vram_mode:
             from transformers import BitsAndBytesConfig
@@ -181,9 +182,9 @@ class MedGemmaVLM:
 
         input_len = inputs["input_ids"].shape[-1]
         with torch.inference_mode():
-            out = model.generate(**inputs, max_new_tokens=256, do_sample=False)
+            out = model.generate(**inputs, max_new_tokens=160, do_sample=False)
         decoded = processor.decode(out[0][input_len:], skip_special_tokens=True).strip()
-        vram.release_cache()
+        vram.record_vram_usage()
 
         parsed = _extract_json_block(decoded) or {}
         summary = str(parsed.get("finding_summary") or decoded[:400])

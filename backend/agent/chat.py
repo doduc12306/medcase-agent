@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from backend.agent.graph import _call_orchestrator_llm
+from backend.config import get_settings
+from backend.schemas.agent import CaseRunResult
+from backend.schemas.case import CaseMetadata
+from backend.schemas.safety import CaseChatResponse
+
+CHAT_SYSTEM_PROMPT = """You are a clinical thoracic decision-support assistant answering a reviewing physician's follow-up question.
+Rules:
+1. Answer ONLY from the provided patient history, retrieved evidence [E1], [E2], ..., verification verdict, and guidelines.
+2. NEVER invent findings or modalities that were not retrieved.
+3. Cite exact evidence tags like [E1], [E2] inline for every claim.
+4. Keep the answer concise (2-4 sentences).
+5. Respond ONLY with valid JSON: {"answer": "...", "cited_evidence_ids": ["E1", ...]}.
+"""
+
+
+def _deterministic_grounded_answer(
+    case: CaseMetadata,
+    run_result: CaseRunResult,
+    question: str,
+) -> tuple[str, list[str]]:
+    q = question.lower()
+    ev_list = run_result.evidence
+    v = run_result.verification
+
+    if any(k in q for k in ("conflict", "disagree", "mismatch", "flag", "alert", "why", "verdict")):
+        if v.has_conflict_alert and v.conflict_pairs:
+            cited = list(
+                dict.fromkeys(
+                    [p.source_evidence_id for p in v.conflict_pairs]
+                    + [p.target_evidence_id for p in v.conflict_pairs]
+                )
+            )
+            reasons = " ".join(p.reason for p in v.conflict_pairs[:3])
+            return (
+                f"Conflict alert was triggered ({v.status.value}, consistency {v.consistency_score:.2f}): {reasons} "
+                "Higher-authority concurrent studies refute the initial frontal radiograph suspicion.",
+                cited,
+            )
+        cited = [e.evidence_id for e in ev_list]
+        return (
+            f"Verdict is {v.status.value} (consistency {v.consistency_score:.2f}): {v.explanation} "
+            f"Grounded across {', '.join('[' + i + ']' for i in cited)}.",
+            cited,
+        )
+
+    if any(k in q for k in ("guideline", "fleischner", "acr", "rsna", "recommend", "next")):
+        refs = run_result.report.guideline_references
+        cited = [e.evidence_id for e in ev_list[-2:]]
+        if refs:
+            return (
+                f"Applicable clinical guideline(s): {'; '.join(refs)}. "
+                f"Supported by retrieved findings {', '.join('[' + i + ']' for i in cited)}.",
+                cited,
+            )
+        return (
+            f"No external guideline override triggered; correlate {', '.join('[' + i + ']' for i in cited)} "
+            "with clinical exam and document physician sign-off.",
+            cited,
+        )
+
+    if any(k in q for k in ("ct", "window", "mediastin", "nodule", "slice")):
+        ct_evs = [e for e in ev_list if e.modality == "CT"]
+        if ct_evs:
+            e = ct_evs[0]
+            return (f"[{e.evidence_id}] {e.view}: {e.finding_summary}", [e.evidence_id])
+        return ("Chest CT was not fetched for this case based on selective retrieval criteria.", [])
+
+    if any(k in q for k in ("patholog", "biopsy", "histolog", "lab", "blood", "wbc", "crp")):
+        pl_evs = [e for e in ev_list if e.modality in {"PATHOLOGY", "LAB"}]
+        if pl_evs:
+            e = pl_evs[0]
+            return (f"[{e.evidence_id}] {e.modality} ({e.view}): {e.finding_summary}", [e.evidence_id])
+        return ("No pathology or lab evidence was required/retrieved for this case.", [])
+
+    if any(k in q for k in ("prior", "old", "compar", "longitudinal", "new")):
+        priors = [e for e in ev_list if e.modality == "PRIOR_CXR"]
+        if priors:
+            p = priors[0]
+            return (f"[{p.evidence_id}] {p.view}: {p.finding_summary}", [p.evidence_id])
+
+    cited = [e.evidence_id for e in ev_list]
+    return (
+        f"Summary for {case.case_id} ({v.status.value}): {run_result.report.primary_diagnosis}. "
+        + " ".join(f"[{e.evidence_id}] {e.finding_summary}" for e in ev_list[:2]),
+        cited,
+    )
+
+
+def answer_case_question(
+    case: CaseMetadata,
+    run_result: CaseRunResult,
+    question: str,
+) -> CaseChatResponse:
+    settings = get_settings()
+    valid_ids = {e.evidence_id for e in run_result.evidence}
+
+    if settings.use_remote_llm:
+        context: dict[str, Any] = {
+            "patient": case.patient.model_dump(),
+            "verification": {
+                "status": run_result.verification.status.value,
+                "consistency_score": run_result.verification.consistency_score,
+                "explanation": run_result.verification.explanation,
+                "conflict_pairs": [p.model_dump() for p in run_result.verification.conflict_pairs],
+            },
+            "evidence": [
+                {
+                    "id": e.evidence_id,
+                    "modality": e.modality,
+                    "view": e.view,
+                    "finding": e.finding_summary,
+                    "polarity": e.finding_polarity,
+                }
+                for e in run_result.evidence
+            ],
+            "guidelines": run_result.report.guideline_references,
+            "physician_question": question,
+        }
+        llm_out = _call_orchestrator_llm(CHAT_SYSTEM_PROMPT, json.dumps(context, ensure_ascii=False))
+        if llm_out and llm_out.get("answer"):
+            ans = str(llm_out["answer"]).strip()
+            raw_ids = llm_out.get("cited_evidence_ids") or re.findall(r"\[(E\d+)\]", ans)
+            cited = [eid for eid in dict.fromkeys(raw_ids) if eid in valid_ids]
+            return CaseChatResponse(
+                case_id=case.case_id,
+                question=question,
+                answer=ans,
+                cited_evidence_ids=cited,
+                backend=settings.llm_model,
+            )
+
+    ans, cited = _deterministic_grounded_answer(case, run_result, question)
+    return CaseChatResponse(
+        case_id=case.case_id,
+        question=question,
+        answer=ans,
+        cited_evidence_ids=cited,
+        backend="grounded-fallback" if settings.use_remote_llm else "mock-grounded",
+    )

@@ -105,11 +105,15 @@ def _build_cantonese_patient_text(case: CaseMetadata, run_result: CaseRunResult,
             "註冊醫生已經審閱並確認呢份摘要。"
         )
 
-    next_steps_yue = gt_yue.get(
-        "next_steps",
-        "1. 請按醫生安排準時覆診及跟進治療方案。\n"
-        "2. 覆診時可以帶埋呢份摘要或者掃描右邊二維碼（QR Code），方便醫護人員查閱。\n"
-        "3. 如果出現嚴重氣促、胸口痛、持續發高燒或者咳血，請即刻去急症室求醫。",
+    next_steps_yue = (
+        f"醫生特別指示：{approval.patient_instructions_override}"
+        if approval.patient_instructions_override
+        else gt_yue.get(
+            "next_steps",
+            "1. 請按醫生安排準時覆診及跟進治療方案。\n"
+            "2. 覆診時可以帶埋呢份摘要或者掃描右邊二維碼（QR Code），方便醫護人員查閱。\n"
+            "3. 如果出現嚴重氣促、胸口痛、持續發高燒或者咳血，請即刻去急症室求醫。",
+        )
     )
     return {
         "heading": "病人檢查摘要（廣東話 · 香港繁體）",
@@ -144,11 +148,15 @@ def _build_english_patient_text(case: CaseMetadata, run_result: CaseRunResult, a
             f"Verified assessment: {run_result.report.primary_diagnosis}."
         )
 
-    next_steps_en = gt_en.get(
-        "next_steps",
-        "1. Please attend your scheduled follow-up appointment and follow your doctor's treatment plan.\n"
-        "2. Bring this summary or scan the QR code at your next clinic visit.\n"
-        "3. Seek urgent emergency care if you develop severe shortness of breath, chest pain, high fever, or coughing up blood.",
+    next_steps_en = (
+        approval.patient_instructions_override
+        if approval.patient_instructions_override
+        else gt_en.get(
+            "next_steps",
+            "1. Please attend your scheduled follow-up appointment and follow your doctor's treatment plan.\n"
+            "2. Bring this summary or scan the QR code at your next clinic visit.\n"
+            "3. Seek urgent emergency care if you develop severe shortness of breath, chest pain, high fever, or coughing up blood.",
+        )
     )
     return {
         "heading": "Patient-Friendly Examination Summary (English)",

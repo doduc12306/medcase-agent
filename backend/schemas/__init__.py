@@ -23,6 +23,8 @@ from backend.schemas.safety import (
     ApprovalRecord,
     ApprovalRequest,
     AuditEvent,
+    CaseChatRequest,
+    CaseChatResponse,
     PHICheckResult,
     PatientReportLanguage,
 )

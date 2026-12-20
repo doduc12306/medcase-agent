@@ -27,6 +27,10 @@ class Settings(BaseSettings):
         default=True,
         description="Conserve VRAM for 16GB GPUs: BiomedCLIP on CPU, MedGemma 4-bit NF4, aggressive CUDA cache release",
     )
+    unload_after_run: bool = Field(
+        default=False,
+        description="If true, unloads GPU models after each case completes (drops VRAM to ~0 GB, slower next run)",
+    )
 
     max_agent_steps: int = Field(default=8, ge=2, le=20)
     enable_replay_cache: bool = Field(default=True)

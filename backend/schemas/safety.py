@@ -16,7 +16,16 @@ class PHICheckResult(BaseModel):
 class ApprovalRequest(BaseModel):
     doctor_name: str = Field(..., min_length=2, max_length=120)
     doctor_license_id: str = Field(default="HKMC-DEMO-001", max_length=64)
-    clinical_override_impression: str | None = Field(default=None, max_length=1000)
+    clinical_override_impression: str | None = Field(
+        default=None,
+        max_length=1200,
+        description="Optional physician-edited final diagnosis/impression replacing AI draft in patient export",
+    )
+    patient_instructions_override: str | None = Field(
+        default=None,
+        max_length=1500,
+        description="Optional physician-edited follow-up instructions for patient summary PDF",
+    )
     conflict_resolution_note: str | None = Field(
         default=None,
         max_length=1500,
@@ -31,8 +40,22 @@ class ApprovalRecord(BaseModel):
     doctor_license_id: str
     approved_at_utc: str
     had_conflict_alert: bool
+    ai_draft_diagnosis: str | None = None
     conflict_resolution_note: str | None = None
     clinical_override_impression: str | None = None
+    patient_instructions_override: str | None = None
+
+
+class CaseChatRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=600)
+
+
+class CaseChatResponse(BaseModel):
+    case_id: str
+    question: str
+    answer: str
+    cited_evidence_ids: list[str] = Field(default_factory=list)
+    backend: str = "mock"
 
 
 class AuditEvent(BaseModel):

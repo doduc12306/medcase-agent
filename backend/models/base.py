@@ -64,6 +64,34 @@ class VRAMManager:
                 self._devices.pop(model_name, None)
                 self.release_cache()
 
+    def unload_all(self, include_ollama: bool = False) -> dict[str, Any]:
+        """Unload all PyTorch models from GPU/RAM and optionally evict the Ollama model from VRAM."""
+        with self._lock:
+            removed = list(self._models.keys())
+            self._models.clear()
+            self._devices.clear()
+            self.release_cache()
+
+        ollama_evicted = False
+        if include_ollama:
+            try:
+                import httpx
+
+                settings = get_settings()
+                base = settings.llm_base_url.rstrip("/")
+                if "11434" in base or settings.llm_api_key.lower() == "ollama":
+                    root = base[:-3] if base.endswith("/v1") else base
+                    httpx.post(
+                        f"{root}/api/generate",
+                        json={"model": settings.llm_model, "keep_alive": 0},
+                        timeout=8.0,
+                    )
+                    ollama_evicted = True
+            except Exception:
+                pass
+
+        return {"unloaded_models": removed, "ollama_evicted": ollama_evicted, "status": self.status()}
+
     def release_cache(self) -> None:
         gc.collect()
         if self.cuda_available():

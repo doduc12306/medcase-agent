@@ -77,3 +77,53 @@ def test_approval_gate_and_multilang_pdf_flow() -> None:
     actions = [ev["action"] for ev in audit_resp.json()["events"]]
     assert "PHYSICIAN_APPROVAL_SIGNED" in actions
     assert "PATIENT_PDF_EXPORTED" in actions
+
+
+def test_editable_draft_override_chat_warmup_and_vram_release() -> None:
+    SafetyManager().clear_approval("CASE-001")
+    run_resp = client.post("/api/cases/CASE-001/run")
+    assert run_resp.status_code == 200
+
+    # Contextual follow-up Q&A grounded in case evidence
+    chat_resp = client.post(
+        "/api/cases/CASE-001/chat",
+        json={"question": "Why did the system reach this verification verdict?"},
+    )
+    assert chat_resp.status_code == 200
+    chat_body = chat_resp.json()
+    assert len(chat_body["answer"]) > 10
+    assert "E1" in chat_body["cited_evidence_ids"]
+
+    # Physician edits final impression & patient instructions before sign-off
+    approve_resp = client.post(
+        "/api/cases/CASE-001/approve",
+        json={
+            "doctor_name": "Dr. M. Ho",
+            "doctor_license_id": "HKMC-77210",
+            "clinical_override_impression": "Mild right lower lobe community-acquired pneumonia; outpatient antibiotics.",
+            "patient_instructions_override": "Take amoxicillin-clavulanate for 7 days and repeat chest X-ray in 6 weeks.",
+        },
+    )
+    assert approve_resp.status_code == 200
+    rec = approve_resp.json()
+    assert rec["ai_draft_diagnosis"] is not None
+    assert rec["clinical_override_impression"].startswith("Mild right lower lobe")
+    assert rec["patient_instructions_override"].startswith("Take amoxicillin")
+
+    # Export edited bilingual PDF
+    pdf_resp = client.get("/api/cases/CASE-001/patient-pdf?lang=bilingual")
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.content.startswith(b"%PDF")
+
+    # Audit log keeps BOTH original AI draft & physician edits + follow-up Q&A
+    audit_events = client.get("/api/cases/CASE-001/audit").json()["events"]
+    assert any(ev["action"] == "PHYSICIAN_FOLLOWUP_QA" for ev in audit_events)
+    sign_events = [ev for ev in audit_events if ev["action"] == "PHYSICIAN_APPROVAL_SIGNED"]
+    assert sign_events[-1]["details"]["physician_edited_draft"] is True
+    assert sign_events[-1]["details"]["ai_draft_diagnosis"] is not None
+
+    # Warmup & explicit VRAM release endpoints
+    assert client.post("/api/warmup").status_code == 200
+    rel = client.post("/api/vram/release?include_ollama=false")
+    assert rel.status_code == 200
+    assert rel.json()["status"]["loaded_models"] == {}

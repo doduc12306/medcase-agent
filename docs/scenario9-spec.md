@@ -27,12 +27,12 @@ Extracted from the official **Hong Kong AI Agents Challenge** Participant Handbo
 
 ## Overall Scoring Rubric (100 Points)
 
-| # | Dimension | Max Points | Focus |
-| :---: | :--- | :---: | :--- |
-| 1 | Technological Innovation & Safety | 30 | Unique technical/workflow insights, data privacy (PDPO), ethical compliance, system security |
-| 2 | Functionality & User Experience | 25 | Goal decomposition, tool invocation, end-to-end reliability, UX friendliness, speed, error handling |
-| 3 | Scenario Adaptability | 25 | Real pain-point fit, Problem-Solution-Value chain, architecture rationality, reproducibility |
-| 4 | Business Value & Social Impact | 20 | Market prospects, clear business model, scalability, cost-efficiency, ESG & social impact |
+|  #  | Dimension                         | Max Points | Focus                                                                                               |
+| :-: | :-------------------------------- | :--------: | :-------------------------------------------------------------------------------------------------- |
+|  1  | Technological Innovation & Safety |     30     | Unique technical/workflow insights, data privacy (PDPO), ethical compliance, system security        |
+|  2  | Functionality & User Experience   |     25     | Goal decomposition, tool invocation, end-to-end reliability, UX friendliness, speed, error handling |
+|  3  | Scenario Adaptability             |     25     | Real pain-point fit, Problem-Solution-Value chain, architecture rationality, reproducibility        |
+|  4  | Business Value & Social Impact    |     20     | Market prospects, clear business model, scalability, cost-efficiency, ESG & social impact           |
 
 ---
 
