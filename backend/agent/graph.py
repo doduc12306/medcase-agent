@@ -45,16 +45,16 @@ def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, An
         from openai import OpenAI
 
         client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=30.0)
-        extra_body = {"think": False} if "qwen3" in settings.llm_model.lower() else None
+        is_qwen3 = "qwen3" in settings.llm_model.lower()
+        effective_user = f"/no_think\n{user_prompt}" if is_qwen3 else user_prompt
         resp = client.chat.completions.create(
             model=settings.llm_model,
             messages=[
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
+                {"role": "user", "content": effective_user},
             ],
             temperature=0.1,
             max_tokens=450,
-            extra_body=extra_body,
         )
         content = resp.choices[0].message.content or ""
         # Strip <think>...</think> blocks emitted by reasoning models like Qwen3
@@ -370,7 +370,12 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 key_pathology=key_path,
                 confidence=round(max(vlm_res["confidence"], cxr_res["confidence"]), 3),
                 roi=roi_obj,
-                raw_metrics={"cxr_probs": cxr_res["top_findings"], "vlm_backend": vlm_res.get("backend"), "cxr_backend": cxr_res.get("backend")},
+                raw_metrics={
+                    "cxr_probs": cxr_res["top_findings"],
+                    "vlm_backend": vlm_res.get("backend"),
+                    "fallback_reason": vlm_res.get("fallback_reason"),
+                    "cxr_backend": cxr_res.get("backend"),
+                },
             )
             evidence.append(ev)
             evidence_paths[ev_id] = fetched["image_path"]
@@ -475,7 +480,11 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 key_pathology=vlm_res["key_pathology"],
                 confidence=vlm_res["confidence"],
                 roi=roi_obj,
-                raw_metrics={"ct_meta": ct_fetch["ct_meta"], "vlm_backend": vlm_res.get("backend")},
+                raw_metrics={
+                    "ct_meta": ct_fetch["ct_meta"],
+                    "vlm_backend": vlm_res.get("backend"),
+                    "fallback_reason": vlm_res.get("fallback_reason"),
+                },
             )
             evidence.append(ev)
             evidence_paths[ev_id] = ct_fetch["image_path"]
@@ -852,6 +861,15 @@ def run_case_agent(
                 "case_id": case_id,
                 "runtime_mode": telemetry.runtime_mode,
                 "telemetry": telemetry.model_dump(),
+                "evidence_backends": [
+                    {
+                        "evidence_id": e.evidence_id,
+                        "modality": e.modality,
+                        "vlm_backend": e.raw_metrics.get("vlm_backend"),
+                        "fallback_reason": e.raw_metrics.get("fallback_reason"),
+                    }
+                    for e in result.evidence
+                ],
                 "tool_calls": [tc.model_dump() for tc in result.tool_calls],
                 "verification": result.verification.model_dump(),
             },

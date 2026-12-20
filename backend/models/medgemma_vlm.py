@@ -120,8 +120,10 @@ class MedGemmaVLM:
         try:
             return self._analyze_real(image_path, modality, clinical_question)
         except Exception as exc:
-            logger.warning("MedGemma inference failed (%s); falling back to mock analysis", exc)
-            return self._analyze_mock(modality, clinical_question, study_hint)
+            logger.exception("MedGemma inference failed (%s); falling back to mock analysis", exc)
+            out = self._analyze_mock(modality, clinical_question, study_hint)
+            out["fallback_reason"] = f"{type(exc).__name__}: {exc}"
+            return out
 
     def _analyze_real(self, image_path: Path, modality: str, clinical_question: str) -> dict[str, Any]:
         import torch
