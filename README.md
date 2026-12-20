@@ -38,3 +38,4 @@ Open `notebooks/colab_pro_benchmark.ipynb` in Google Colab Pro to:
 2. Run real GPU inference (`Qwen2.5-7B-Instruct` + `MedGemma-4B-it` + `TorchXRayVision` + `MedSAM` + `BiomedCLIP`).
 3. Expose the live FastAPI + HTML viewer via `cloudflared` tunnel.
 4. Execute the multi-case benchmark (`scripts/run_benchmark.py`) and export CSV + PNG charts.
+# medcase-agent
