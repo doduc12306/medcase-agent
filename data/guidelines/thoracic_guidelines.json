@@ -1,0 +1,37 @@
+[
+  {
+    "id": "FLEISCHNER-2017-SOLID-GT8",
+    "source": "Fleischner Society 2017 Guidelines for Management of Incidental Pulmonary Nodules",
+    "topic": "Solitary solid pulmonary nodule > 8 mm in high-risk patient",
+    "keywords": ["nodule", "spiculated", "smoker", "hemoptysis", "ct", "adenocarcinoma", "mass", "lung cancer", "weight loss"],
+    "recommendation": "For solid pulmonary nodules > 8 mm in high-risk patients (e.g., smoking history, hemoptysis, weight loss), perform thin-section chest CT with lung and mediastinal windows and consider PET/CT or tissue sampling (biopsy/pathology) for definitive diagnosis."
+  },
+  {
+    "id": "ACR-ACUTE-RESP-CXR-VIEWS",
+    "source": "ACR Appropriateness Criteria — Acute Respiratory Illness in Immunocompetent Patients",
+    "topic": "Frontal and lateral chest radiographs with longitudinal comparison",
+    "keywords": ["pneumonia", "consolidation", "opacity", "cough", "dyspnea", "lateral", "prior", "longitudinal", "infiltrate"],
+    "recommendation": "Obtain both PA and Lateral chest radiographs to localize suspected pulmonary opacities (e.g., retrocardiac or right lower lobe consolidation) and compare against prior chest radiographs when available to distinguish acute interval disease from chronic scarring."
+  },
+  {
+    "id": "RSNA-SUPERIMPOSITION-CONFLICT",
+    "source": "RSNA Thoracic Imaging Best Practice — Resolving Projectional Artifacts & Cross-Modal Discrepancies",
+    "topic": "Suspected airspace opacity on single-view frontal CXR discordant with lateral/CT/lab",
+    "keywords": ["conflict", "superimposition", "artifact", "normal", "discordant", "pneumonia", "false positive", "lateral", "ct"],
+    "recommendation": "Apparent focal opacity on a single frontal radiograph caused by anatomical superimposition (e.g., rib crossing, breast/soft-tissue shadow, vascular crowding) must be verified with an orthogonal lateral view and/or lung-window CT. When confirmatory imaging and inflammatory markers (WBC/CRP) are normal, do not diagnose pneumonia without physician re-evaluation."
+  },
+  {
+    "id": "ACR-HEMOPTYSIS-CT-PATH",
+    "source": "ACR Appropriateness Criteria — Hemoptysis Evaluation",
+    "topic": "Multi-modal escalation for hemoptysis in older smokers",
+    "keywords": ["hemoptysis", "smoker", "ct", "mediastinal", "lymphadenopathy", "pathology", "biopsy", "nodule"],
+    "recommendation": "In patients aged > 40 years with smoking history and hemoptysis, chest radiography alone has limited sensitivity; escalate to multi-window chest CT (lung window for parenchymal nodule margins; mediastinal window for hilar/mediastinal adenopathy) and correlate with histopathology."
+  },
+  {
+    "id": "PDPO-HK-CLINICAL-AI-GOVERNANCE",
+    "source": "Hong Kong PDPO (Cap. 486) & Hospital Authority Clinical AI Safety Principles",
+    "topic": "Data locality and human-in-the-loop sign-off",
+    "keywords": ["pdpo", "privacy", "approval", "safety", "audit", "human-in-the-loop"],
+    "recommendation": "Diagnostic imaging must remain de-identified and processed within authorized local/on-premise infrastructure. AI-generated drafts and patient summaries require explicit licensed physician review and sign-off prior to release."
+  }
+]

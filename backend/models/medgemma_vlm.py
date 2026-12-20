@@ -1,0 +1,200 @@
+from __future__ import annotations
+
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+from backend.config import get_settings
+from backend.models.base import get_vram_manager
+from backend.schemas.case import ROIBox
+
+logger = logging.getLogger(__name__)
+
+
+def _extract_json_block(text: str) -> dict[str, Any] | None:
+    """Parse structured JSON returned by VLM, tolerating markdown code fences."""
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.DOTALL)
+    candidate = fenced.group(1) if fenced else None
+    if candidate is None:
+        brace = re.search(r"\{.*\}", text, flags=re.DOTALL)
+        candidate = brace.group(0) if brace else None
+    if not candidate:
+        return None
+    try:
+        return json.loads(candidate)
+    except Exception:
+        return None
+
+
+def _validate_normalized_box(box: Any, label: str, confidence: float) -> ROIBox | None:
+    """Geometric sanity check on VLM-proposed normalized [ymin, xmin, ymax, xmax] box."""
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return None
+    try:
+        ymin, xmin, ymax, xmax = [float(v) for v in box]
+        # Convert 0..1000 Gemini/MedGemma coordinate convention if detected
+        if max(ymin, xmin, ymax, xmax) > 1.0:
+            ymin, xmin, ymax, xmax = ymin / 1000.0, xmin / 1000.0, ymax / 1000.0, xmax / 1000.0
+        ymin, ymax = sorted((max(0.0, min(1.0, ymin)), max(0.0, min(1.0, ymax))))
+        xmin, xmax = sorted((max(0.0, min(1.0, xmin)), max(0.0, min(1.0, xmax))))
+        h, w = ymax - ymin, xmax - xmin
+        # Reject degenerate or full-image junk boxes
+        if h < 0.03 or w < 0.03 or (h * w) > 0.72:
+            return None
+        return ROIBox(
+            ymin=round(ymin, 3),
+            xmin=round(xmin, 3),
+            ymax=round(ymax, 3),
+            xmax=round(xmax, 3),
+            label=label,
+            confidence=round(max(0.0, min(1.0, confidence)), 3),
+            source="vlm_medgemma",
+        )
+    except Exception:
+        return None
+
+
+class MedGemmaVLM:
+    """
+    Specialist medical VLM wrapper around google/medgemma-4b-it.
+    Supports:
+      - CXR (PA / Lateral / Prior) interpretation
+      - CT windowed slice interpretation + normalized lesion ROI coordinates for MedSAM
+      - Histopathology (H&E patch) interpretation
+    """
+
+    def _load_real_model(self, device: str) -> tuple[Any, Any]:
+        import torch
+        from transformers import AutoModelForImageTextToText, AutoProcessor
+
+        settings = get_settings()
+        token = settings.hf_token or None
+
+        processor = AutoProcessor.from_pretrained(settings.medgemma_model_id, token=token)
+        kwargs: dict[str, Any] = {"token": token, "device_map": "auto" if device == "cuda" else None}
+
+        if device == "cuda" and settings.low_vram_mode:
+            from transformers import BitsAndBytesConfig
+
+            kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_compute_dtype=torch.bfloat16,
+                bnb_4bit_use_double_quant=True,
+            )
+        elif device == "cuda":
+            kwargs["torch_dtype"] = torch.bfloat16
+        else:
+            kwargs["torch_dtype"] = torch.float32
+
+        model = AutoModelForImageTextToText.from_pretrained(settings.medgemma_model_id, **kwargs)
+        model.eval()
+        return processor, model
+
+    def analyze_image(
+        self,
+        image_path: Path,
+        modality: str,
+        clinical_question: str,
+        study_hint: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        settings = get_settings()
+        study_hint = study_hint or {}
+
+        if settings.is_mock or not settings.use_gpu_vision:
+            return self._analyze_mock(modality, clinical_question, study_hint)
+
+        try:
+            return self._analyze_real(image_path, modality, clinical_question)
+        except Exception as exc:
+            logger.warning("MedGemma inference failed (%s); falling back to mock analysis", exc)
+            return self._analyze_mock(modality, clinical_question, study_hint)
+
+    def _analyze_real(self, image_path: Path, modality: str, clinical_question: str) -> dict[str, Any]:
+        import torch
+
+        vram = get_vram_manager()
+        processor, model = vram.get_or_load("medgemma-4b-it", self._load_real_model)
+
+        box_instruction = (
+            'Also provide "roi_box": [ymin, xmin, ymax, xmax] normalized in [0.0, 1.0] if a focal lesion is visible, else null.'
+            if modality.upper() in {"CT", "CXR", "PRIOR_CXR"}
+            else 'Set "roi_box": null for histopathology patches.'
+        )
+        prompt = (
+            f"You are a board-certified thoracic specialist analyzing a {modality} medical image.\n"
+            f"Clinical context/question: {clinical_question}\n"
+            "Respond ONLY with valid JSON containing keys: "
+            '"finding_summary" (concise clinical description), '
+            '"key_pathology" (short label or "Normal"), '
+            '"finding_polarity" ("positive" | "negative" | "indeterminate"), '
+            '"confidence" (float 0..1), and "roi_box". '
+            f"{box_instruction}"
+        )
+
+        image = Image.open(image_path).convert("RGB")
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image", "image": image},
+                    {"type": "text", "text": prompt},
+                ],
+            }
+        ]
+        inputs = processor.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            tokenize=True,
+            return_dict=True,
+            return_tensors="pt",
+        ).to(model.device)
+
+        input_len = inputs["input_ids"].shape[-1]
+        with torch.inference_mode():
+            out = model.generate(**inputs, max_new_tokens=256, do_sample=False)
+        decoded = processor.decode(out[0][input_len:], skip_special_tokens=True).strip()
+        vram.release_cache()
+
+        parsed = _extract_json_block(decoded) or {}
+        summary = str(parsed.get("finding_summary") or decoded[:400])
+        polarity = str(parsed.get("finding_polarity", "indeterminate")).lower()
+        if polarity not in {"positive", "negative", "indeterminate"}:
+            polarity = "indeterminate"
+        pathology = str(parsed.get("key_pathology", "Unspecified"))
+        confidence = float(parsed.get("confidence", 0.78))
+        roi = _validate_normalized_box(parsed.get("roi_box"), label=pathology, confidence=confidence)
+
+        return {
+            "finding_summary": summary,
+            "key_pathology": pathology,
+            "finding_polarity": polarity,
+            "confidence": round(max(0.0, min(1.0, confidence)), 3),
+            "proposed_roi": roi.model_dump() if roi else None,
+            "backend": "google/medgemma-4b-it",
+        }
+
+    def _analyze_mock(
+        self,
+        modality: str,
+        clinical_question: str,
+        study_hint: dict[str, Any],
+    ) -> dict[str, Any]:
+        mock_vlm = study_hint.get("mock_vlm", {})
+        roi_data = mock_vlm.get("proposed_roi")
+        roi = ROIBox(**roi_data) if roi_data else None
+        return {
+            "finding_summary": mock_vlm.get(
+                "finding_summary",
+                f"[{modality}] No focal acute parenchymal abnormality identified for query: {clinical_question}.",
+            ),
+            "key_pathology": mock_vlm.get("key_pathology", "Normal"),
+            "finding_polarity": mock_vlm.get("finding_polarity", "negative"),
+            "confidence": float(mock_vlm.get("confidence", 0.87)),
+            "proposed_roi": roi.model_dump() if roi else None,
+            "backend": "mock-medgemma-4b-it",
+        }

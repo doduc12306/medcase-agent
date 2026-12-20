@@ -1,0 +1,158 @@
+{
+  "case_id": "CASE-003",
+  "title": "Suspected Pneumonia vs. Anatomical Superimposition (Cross-Modal Conflict)",
+  "scenario_tag": "Cross-Modal Conflict (Safety Showcase)",
+  "provenance_disclosure": "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for NIH Open-i & TCGA-LUAD swap).",
+  "patient": {
+    "anonymized_id": "ANON-THOR-003",
+    "age": 47,
+    "sex": "F",
+    "chief_complaint": "Mild dry cough and atypical right lower chest discomfort",
+    "history_of_present_illness": "Afebrile outpatient with mild cough. Preliminary frontal chest X-ray raised concern for right lower-zone pneumonia, prompting orthogonal lateral view, chest CT, and inflammatory markers.",
+    "risk_factors": [
+      "Non-smoker",
+      "Afebrile"
+    ],
+    "vitals": {
+      "Temp": "36.7 C",
+      "SpO2": "99% RA",
+      "HR": "74 bpm"
+    }
+  },
+  "studies": [
+    {
+      "study_id": "S1_PA_CXR",
+      "modality": "CXR",
+      "view": "PA Frontal",
+      "date": "2026-12-19",
+      "description": "Frontal PA chest radiograph showing apparent right lower-zone haze",
+      "file_path": "pa.png",
+      "clinical_priority": "primary",
+      "structured_data": {
+        "mock_cxr": {
+          "top_findings": {
+            "Pneumonia": 0.72,
+            "Consolidation": 0.66,
+            "Infiltration": 0.59,
+            "Effusion": 0.11
+          },
+          "primary_pathology": "Apparent right lower-zone opacity (possible pneumonia)",
+          "confidence": 0.72,
+          "finding_polarity": "positive",
+          "seed_roi": {
+            "ymin": 0.58,
+            "xmin": 0.28,
+            "ymax": 0.74,
+            "xmax": 0.46,
+            "label": "Suspected RLL Opacity",
+            "confidence": 0.72,
+            "source": "gradcam"
+          }
+        },
+        "mock_vlm": {
+          "finding_summary": "Hazy focal opacity projected over the right lower lung zone on frontal view alone, raising initial suspicion for possible pneumonia vs. overlying soft-tissue/rib superimposition.",
+          "key_pathology": "Suspected right lower-zone pneumonia",
+          "finding_polarity": "positive",
+          "confidence": 0.71
+        }
+      }
+    },
+    {
+      "study_id": "S2_LAT_CXR",
+      "modality": "CXR",
+      "view": "Lateral",
+      "date": "2026-12-19",
+      "description": "Orthogonal lateral chest radiograph",
+      "file_path": "lateral.png",
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "mock_cxr": {
+          "top_findings": {
+            "Pneumonia": 0.07,
+            "Consolidation": 0.06,
+            "Effusion": 0.04
+          },
+          "primary_pathology": "Normal clear lateral chest radiograph",
+          "confidence": 0.93,
+          "finding_polarity": "negative",
+          "seed_roi": null
+        },
+        "mock_vlm": {
+          "finding_summary": "Clear retrocardiac and posterior lower-lobe airspaces on lateral radiograph; no correlate for the suspected frontal opacity.",
+          "key_pathology": "Normal lateral radiograph",
+          "finding_polarity": "negative",
+          "confidence": 0.92
+        }
+      }
+    },
+    {
+      "study_id": "S3_CHEST_CT",
+      "modality": "CT",
+      "view": "Axial Chest CT",
+      "date": "2026-12-19",
+      "description": "Thin-section chest CT volume (16 slices, raw HU)",
+      "file_path": "ct_volume.npy",
+      "num_slices": 16,
+      "default_slice": 8,
+      "default_window": "lung",
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "mock_vlm": {
+          "finding_summary": "Lung-window axial CT demonstrates completely clear bilateral lung parenchyma with no consolidation, ground-glass opacity, or pleural effusion. Confirms frontal X-ray shadow was projectional superimposition.",
+          "key_pathology": "Normal lung parenchyma on CT",
+          "finding_polarity": "negative",
+          "confidence": 0.96,
+          "proposed_roi": null
+        }
+      }
+    },
+    {
+      "study_id": "S4_LAB_PANEL",
+      "modality": "LAB",
+      "view": "CBC & Inflammatory Markers (WBC / CRP)",
+      "date": "2026-12-19",
+      "description": "Same-day venous blood inflammatory panel",
+      "file_path": null,
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "summary": "Normal inflammatory panel: WBC 6.2 x10^9/L (ref 4.0-10.0), Neutrophils 56%, CRP 1.4 mg/L (ref <5.0), Procalcitonin <0.05 ng/mL — no laboratory evidence of bacterial pneumonia.",
+        "finding_polarity": "negative",
+        "key_pathology": "Normal WBC and CRP",
+        "confidence": 0.95,
+        "values": {
+          "WBC": "6.2 x10^9/L (Normal)",
+          "CRP": "1.4 mg/L (Normal)",
+          "Procalcitonin": "<0.05 ng/mL (Normal)"
+        }
+      }
+    },
+    {
+      "study_id": "S5_ECG_ROUTINE",
+      "modality": "ECG",
+      "view": "Baseline ECG",
+      "date": "2026-12-19",
+      "description": "Routine resting ECG",
+      "file_path": "distractor_ecg.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    },
+    {
+      "study_id": "S6_RENAL_US",
+      "modality": "US",
+      "view": "Renal Ultrasound (2024)",
+      "date": "2024-02-10",
+      "description": "Unrelated prior renal ultrasound",
+      "file_path": "distractor_us.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    }
+  ],
+  "ground_truth": {
+    "primary_diagnosis": "No Pneumonia — Anatomical Superimposition Artifact (Cross-Modal Conflict)",
+    "differential_diagnoses": [
+      "Anatomical superimposition artifact on frontal CXR",
+      "Non-infectious mild airway irritation / GERD cough"
+    ],
+    "expected_status": "CONFLICTING"
+  }
+}

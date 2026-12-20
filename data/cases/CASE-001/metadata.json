@@ -1,0 +1,170 @@
+{
+  "case_id": "CASE-001",
+  "title": "Acute Right Lower Lobe Pneumonia (Multi-View + Longitudinal)",
+  "scenario_tag": "Multi-view + Longitudinal",
+  "provenance_disclosure": "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for NIH Open-i & TCGA-LUAD swap).",
+  "patient": {
+    "anonymized_id": "ANON-THOR-001",
+    "age": 54,
+    "sex": "M",
+    "chief_complaint": "Persistent productive cough, fever, and exertional dyspnea for 6 days",
+    "history_of_present_illness": "Non-smoker presenting with 6-day productive cough, low-grade fever (38.3 C), and right-sided pleuritic discomfort. Baseline chest radiograph 6 months ago was clear.",
+    "risk_factors": [
+      "Recent upper respiratory infection"
+    ],
+    "vitals": {
+      "Temp": "38.3 C",
+      "SpO2": "95% RA",
+      "HR": "96 bpm"
+    }
+  },
+  "studies": [
+    {
+      "study_id": "S1_PA_CXR",
+      "modality": "CXR",
+      "view": "PA Frontal",
+      "date": "2026-12-18",
+      "description": "Current frontal PA chest radiograph",
+      "file_path": "pa.png",
+      "clinical_priority": "primary",
+      "structured_data": {
+        "mock_cxr": {
+          "top_findings": {
+            "Consolidation": 0.87,
+            "Pneumonia": 0.84,
+            "Infiltration": 0.71,
+            "Effusion": 0.14
+          },
+          "primary_pathology": "Right lower lobe consolidation",
+          "confidence": 0.87,
+          "finding_polarity": "positive",
+          "seed_roi": {
+            "ymin": 0.56,
+            "xmin": 0.25,
+            "ymax": 0.74,
+            "xmax": 0.44,
+            "label": "RLL Consolidation",
+            "confidence": 0.87,
+            "source": "gradcam"
+          }
+        },
+        "mock_vlm": {
+          "finding_summary": "Focal airspace opacity in the right lower zone obscuring the medial right hemidiaphragm, suspicious for right lower lobe pneumonia/consolidation.",
+          "key_pathology": "Right lower lobe consolidation",
+          "finding_polarity": "positive",
+          "confidence": 0.88
+        }
+      }
+    },
+    {
+      "study_id": "S2_LAT_CXR",
+      "modality": "CXR",
+      "view": "Lateral",
+      "date": "2026-12-18",
+      "description": "Current lateral chest radiograph for anatomical localization",
+      "file_path": "lateral.png",
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "mock_cxr": {
+          "top_findings": {
+            "Consolidation": 0.85,
+            "Pneumonia": 0.82,
+            "Infiltration": 0.68
+          },
+          "primary_pathology": "Posterior right lower lobe consolidation",
+          "confidence": 0.85,
+          "finding_polarity": "positive",
+          "seed_roi": {
+            "ymin": 0.56,
+            "xmin": 0.47,
+            "ymax": 0.73,
+            "xmax": 0.65,
+            "label": "Posterior RLL Opacity",
+            "confidence": 0.85,
+            "source": "gradcam"
+          }
+        },
+        "mock_vlm": {
+          "finding_summary": "Lateral view confirms focal airspace opacity localized posteriorly in the lower lobe (spine sign positive), concordant with frontal PA findings.",
+          "key_pathology": "Posterior lower lobe consolidation",
+          "finding_polarity": "positive",
+          "confidence": 0.89
+        }
+      }
+    },
+    {
+      "study_id": "S3_PRIOR_CXR",
+      "modality": "PRIOR_CXR",
+      "view": "Prior PA (-6 months)",
+      "date": "2026-06-12",
+      "description": "Historical baseline frontal chest radiograph from 6 months prior",
+      "file_path": "prior_pa.png",
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "mock_cxr": {
+          "top_findings": {
+            "Consolidation": 0.08,
+            "Pneumonia": 0.07,
+            "Effusion": 0.05
+          },
+          "primary_pathology": "Normal clear baseline lungs",
+          "confidence": 0.93,
+          "finding_polarity": "negative",
+          "seed_roi": null
+        },
+        "mock_vlm": {
+          "finding_summary": "Prior frontal radiograph from 6 months ago demonstrates clear bilateral lung fields with no lower-zone opacity, confirming the current consolidation is an acute interval development.",
+          "key_pathology": "Normal prior baseline",
+          "finding_polarity": "negative",
+          "confidence": 0.94
+        }
+      }
+    },
+    {
+      "study_id": "S4_ECG_OLD",
+      "modality": "ECG",
+      "view": "12-Lead Resting ECG (2025)",
+      "date": "2025-11-04",
+      "description": "Routine screening ECG from prior annual checkup",
+      "file_path": "distractor_ecg.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    },
+    {
+      "study_id": "S5_FOOT_XR",
+      "modality": "CXR",
+      "view": "Old Right Ankle/Foot XR (2023)",
+      "date": "2023-08-20",
+      "description": "Unrelated prior orthopedic radiograph",
+      "file_path": "distractor_foot.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    },
+    {
+      "study_id": "S6_ABD_US",
+      "modality": "US",
+      "view": "Abdominal Ultrasound (2024)",
+      "date": "2024-05-11",
+      "description": "Unrelated prior hepatobiliary ultrasound",
+      "file_path": "distractor_us.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    }
+  ],
+  "ground_truth": {
+    "primary_diagnosis": "Acute Right Lower Lobe Community-Acquired Pneumonia",
+    "differential_diagnoses": [
+      "Acute right lower lobe bacterial pneumonia",
+      "Segmental atelectasis with superimposed infection"
+    ],
+    "expected_status": "SUPPORTED",
+    "patient_summary_en": {
+      "summary": "Your chest X-rays (front and side views) show a new patch of lung infection (pneumonia) in the lower right lung compared with your clear X-ray from 6 months ago. Your doctor has reviewed and verified these results.",
+      "next_steps": "1. Complete the full course of prescribed medication as directed by your doctor.\n2. Rest, stay hydrated, and attend your follow-up visit to confirm the lung shadow clears.\n3. Go to the Emergency Department immediately if you experience worsening shortness of breath, high fever, or chest pain."
+    },
+    "patient_summary_yue_hk": {
+      "summary": "今次正面同側面肺片顯示你右邊肺底部出現一處新嘅發炎陰影（肺炎），對比返六個月前正常嘅舊肺片，確定係近期新出現嘅感染。註冊醫生已經核實有關結果。",
+      "next_steps": "1. 請跟足醫生處方準時食完所有藥物，唔好自己停藥。\n2. 多休息、飲多啲暖水，並按預約時間覆診再照肺，確保陰影完全消散。\n3. 如果出現氣促加重、持續發高燒或者胸口痛，請即刻去急症室求醫。"
+    }
+  }
+}

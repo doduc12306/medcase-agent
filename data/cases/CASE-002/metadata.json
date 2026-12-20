@@ -1,0 +1,154 @@
+{
+  "case_id": "CASE-002",
+  "title": "Right Upper Lobe Pulmonary Nodule / Adenocarcinoma (CXR + CT + Pathology)",
+  "scenario_tag": "Multi-modal (CXR + CT + Pathology)",
+  "provenance_disclosure": "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for NIH Open-i & TCGA-LUAD swap).",
+  "patient": {
+    "anonymized_id": "ANON-THOR-002",
+    "age": 68,
+    "sex": "M",
+    "chief_complaint": "Intermittent hemoptysis and 5 kg unintentional weight loss over 3 months",
+    "history_of_present_illness": "40-pack-year former smoker presenting with blood-streaked sputum, progressive fatigue, and weight loss. Referred for multi-modal thoracic workup.",
+    "risk_factors": [
+      "40 pack-year smoking history",
+      "Age > 65",
+      "Hemoptysis"
+    ],
+    "vitals": {
+      "Temp": "36.8 C",
+      "SpO2": "96% RA",
+      "HR": "82 bpm"
+    }
+  },
+  "studies": [
+    {
+      "study_id": "S1_PA_CXR",
+      "modality": "CXR",
+      "view": "PA Frontal",
+      "date": "2026-12-10",
+      "description": "Initial frontal chest radiograph showing suspicious right upper-zone nodule",
+      "file_path": "pa.png",
+      "clinical_priority": "primary",
+      "structured_data": {
+        "mock_cxr": {
+          "top_findings": {
+            "Nodule": 0.89,
+            "Mass": 0.78,
+            "Lung Lesion": 0.86,
+            "Consolidation": 0.19
+          },
+          "primary_pathology": "Suspicious right upper lobe pulmonary nodule",
+          "confidence": 0.89,
+          "finding_polarity": "positive",
+          "seed_roi": {
+            "ymin": 0.34,
+            "xmin": 0.27,
+            "ymax": 0.47,
+            "xmax": 0.39,
+            "label": "RUL Pulmonary Nodule",
+            "confidence": 0.89,
+            "source": "gradcam"
+          }
+        },
+        "mock_vlm": {
+          "finding_summary": "Solitary rounded opacity/nodule (~16 mm) in the right upper-mid lung zone; high-risk smoking and hemoptysis history warrants multi-window chest CT per Fleischner criteria.",
+          "key_pathology": "Solitary pulmonary nodule (>8mm)",
+          "finding_polarity": "positive",
+          "confidence": 0.88
+        }
+      }
+    },
+    {
+      "study_id": "S2_CHEST_CT",
+      "modality": "CT",
+      "view": "Axial Chest CT",
+      "date": "2026-12-12",
+      "description": "Thin-section non-contrast thoracic CT volume (16 key axial slices, raw HU)",
+      "file_path": "ct_volume.npy",
+      "num_slices": 16,
+      "default_slice": 8,
+      "default_window": "lung",
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "mock_vlm": {
+          "finding_summary": "18 mm spiculated solid nodule in the right upper lobe on Lung Window without benign calcification; no gross bulky mediastinal lymphadenopathy on Mediastinal Window. Highly suspicious for primary bronchogenic malignancy.",
+          "key_pathology": "Spiculated right upper lobe solid nodule",
+          "finding_polarity": "positive",
+          "confidence": 0.93,
+          "proposed_roi": {
+            "ymin": 0.37,
+            "xmin": 0.24,
+            "ymax": 0.52,
+            "xmax": 0.39,
+            "label": "Spiculated CT Nodule",
+            "confidence": 0.93,
+            "source": "vlm_medgemma"
+          }
+        }
+      }
+    },
+    {
+      "study_id": "S3_PATHOLOGY",
+      "modality": "PATHOLOGY",
+      "view": "CT-Guided Biopsy H&E (20x)",
+      "date": "2026-12-16",
+      "description": "Core biopsy histopathology patch and pathology summary",
+      "file_path": "pathology.png",
+      "clinical_priority": "confirmatory",
+      "structured_data": {
+        "mock_vlm": {
+          "finding_summary": "H&E histology demonstrates invasive atypical glandular proliferation with hyperchromatic nuclei (TTF-1 positive), confirming primary pulmonary adenocarcinoma.",
+          "key_pathology": "Primary lung adenocarcinoma",
+          "finding_polarity": "positive",
+          "confidence": 0.96
+        }
+      }
+    },
+    {
+      "study_id": "S4_ECG_ROUTINE",
+      "modality": "ECG",
+      "view": "Routine ECG",
+      "date": "2026-12-01",
+      "description": "Normal sinus rhythm screening ECG",
+      "file_path": "distractor_ecg.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    },
+    {
+      "study_id": "S5_THYROID_US",
+      "modality": "US",
+      "view": "Thyroid Ultrasound (2024)",
+      "date": "2024-09-14",
+      "description": "Unrelated prior thyroid screening scan",
+      "file_path": "distractor_us.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    },
+    {
+      "study_id": "S6_KNEE_XR",
+      "modality": "CXR",
+      "view": "Left Knee Radiograph (2023)",
+      "date": "2023-03-08",
+      "description": "Unrelated prior knee radiograph",
+      "file_path": "distractor_knee.png",
+      "clinical_priority": "auxiliary",
+      "structured_data": {}
+    }
+  ],
+  "ground_truth": {
+    "primary_diagnosis": "Primary Right Upper Lobe Lung Adenocarcinoma (Imaging-Pathology Concordant)",
+    "differential_diagnoses": [
+      "Primary pulmonary adenocarcinoma (biopsy-confirmed)",
+      "Staging evaluation required for hilar/distant disease"
+    ],
+    "expected_status": "SUPPORTED",
+    "patient_summary_en": {
+      "summary": "Your chest X-ray, detailed chest CT scan, and tissue biopsy all point to an abnormal growth (lung adenocarcinoma) in the upper right lung. Your specialist team has carefully verified all three tests together so treatment planning can start promptly.",
+      "next_steps": "1. Meet with your respiratory/oncology specialist to review staging and personalized treatment options.\n2. Bring a family member and this approved summary to your consultation.\n3. Seek urgent medical attention if coughing up blood increases or breathing becomes difficult."
+    },
+    "patient_summary_yue_hk": {
+      "summary": "綜合肺片、胸部電腦掃描（CT）同埋抽組織化驗結果，確認你右邊肺上部有一個異常腫塊（肺腺癌）。醫生已經詳細對比過全部三項檢查，會盡快同你傾下一步最合適嘅治療方案。",
+      "next_steps": "1. 請帶同家人準時出席胸肺科／腫瘤科專科覆診，商討詳細分期及治療計劃。\n2. 覆診時請帶備呢份由醫生簽署嘅摘要同二維碼。\n3. 如果咳血量增加、呼吸困難或者胸口痛，請即刻前往急症室。"
+    }
+  }
+}

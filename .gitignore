@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & secrets
+.env
+
+# Downloaded large datasets & model caches
+data/openi_samples/
+data/tcia_samples/
+data/replay_cache/
+data/audit_logs/
+models_cache/
+benchmark_outputs/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
