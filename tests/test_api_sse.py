@@ -12,6 +12,14 @@ def test_root_ui_and_health_have_no_legacy_name() -> None:
     r_ui = client.get("/")
     assert r_ui.status_code == 200
     assert "radverify" not in r_ui.text.lower()
+    assert "/static/js/app.js" in r_ui.text
+
+    for asset in ("/static/css/base.css", "/static/css/workstation.css", "/static/js/app.js", "/static/js/viewer.js"):
+        r_asset = client.get(asset)
+        assert r_asset.status_code == 200
+        assert "radverify" not in r_asset.text.lower()
+        if asset.endswith(".js"):
+            assert "javascript" in r_asset.headers["content-type"]
 
     r_health = client.get("/api/health")
     assert r_health.status_code == 200

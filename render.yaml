@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: medcase-preview
+    runtime: docker
+    plan: free
+    envVars:
+      - key: APP_NAME
+        value: "<Name>"
+      - key: RUNTIME_MODE
+        value: mock

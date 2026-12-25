@@ -2,14 +2,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import mimetypes
 import queue
 import threading
 from pathlib import Path
 from typing import Any, AsyncGenerator
 
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.agent.chat import answer_case_question
 from backend.agent.graph import _call_orchestrator_llm, run_case_agent
@@ -33,6 +38,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _store = CaseStore()
 _safety = SafetyManager()

@@ -1,0 +1,292 @@
+/* Minimal PACS film stage, CT windowing/slice controls, longitudinal Compare Prior, and Canvas overlay engine */
+import { $, APP, esc, getCase, getRun } from './state.js';
+
+export function renderFilmStage(c, run) {
+  const stageEl = $('stage');
+  const viewEl = $('view');
+  if (!run || !run.evidence.length) {
+    $('thumbs').innerHTML = '';
+    $('slider').innerHTML = '';
+    stageEl.classList.remove('has-slider');
+    viewEl.classList.add('empty-bg');
+    $('tools').className = 'tools';
+    $('tgl').innerHTML = '';
+    $('viewerCaption').textContent = '';
+    $('viewerCanvas').style.display = 'none';
+    $('cmpWrap').style.display = 'none';
+    $('labCard').style.display = 'none';
+    $('filmEmpty').style.display = 'block';
+    $('filmEmpty').innerHTML = APP.running
+      ? 'Agent is selectively retrieving and analyzing relevant studies…'
+      : 'Click <b>Analyze case</b> to selectively retrieve relevant imaging.';
+    ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
+    return;
+  }
+
+  const activeEv = run.evidence.find(e => e.evidence_id === APP.activeEvId) || run.evidence[0];
+  APP.activeEvId = activeEv.evidence_id;
+  const paEv = run.evidence.find(e => e.modality === 'CXR' && !e.view.toLowerCase().includes('lateral'));
+  const priorEv = run.evidence.find(e => e.modality === 'PRIOR_CXR');
+  const canComparePrior = Boolean(paEv && priorEv && paEv.asset_url && priorEv.asset_url);
+  if (!canComparePrior) APP.comparePrior = false;
+
+  const skippedCount = run.skipped_study_ids.length;
+  $('thumbs').innerHTML = run.evidence.map(ev =>
+    `<button type="button" class="etab ${!APP.comparePrior && ev.evidence_id === activeEv.evidence_id ? 'on' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id} · ${esc(ev.modality)} (${esc(ev.view.split('(')[0].trim())})</button>`
+  ).join('') + (skippedCount ? `<span class="etab skip">${skippedCount} skipped</span>` : '');
+
+  const study = c.studies.find(s => s.study_id === activeEv.study_id);
+  const isCT = !APP.comparePrior && activeEv.modality === 'CT';
+  stageEl.classList.toggle('has-slider', isCT);
+  if (isCT) {
+    const maxSlice = Math.max(0, (study?.num_slices || 16) - 1);
+    $('slider').innerHTML = `<span class="cap">Apex</span><input type="range" id="ctSliceInput" min="0" max="${maxSlice}" value="${APP.ctSlice}" aria-label="CT slice"><span class="cap">Base</span><div class="mono">${APP.ctSlice + 1}/${maxSlice + 1}</div>`;
+  } else {
+    $('slider').innerHTML = '';
+  }
+
+  $('tools').className = 'tools' + (APP.showTools && !APP.comparePrior ? ' show' : '');
+  const navTools = [['pan', '✥ Pan'], ['zoom', '⌕ Zoom'], ['wl', '◐ Levels']];
+  const measTools = [['len', '↔ Length'], ['ell', '◯ Area']];
+  $('tools').innerHTML =
+    navTools.map(([k, l]) => `<button type="button" class="tb ${APP.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('') +
+    `<span class="tb-sep" aria-hidden="true"></span>` +
+    measTools.map(([k, l]) => `<button type="button" class="tb ${APP.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('') +
+    `<span class="tb-sep" aria-hidden="true"></span>` +
+    `<button type="button" class="tb ${APP.invert ? 'on' : ''}" data-act="inv">◑ Invert</button>` +
+    `<button type="button" class="tb ${APP.origOnly ? 'on' : ''}" data-act="orig">Original</button>` +
+    `<button type="button" class="tb" data-act="vreset">⟲ Reset</button>` +
+    `<button type="button" class="tb" data-act="annclr">✕ Clear</button>`;
+
+  const ctWinControls = isCT
+    ? `<div class="ct-win-group" role="group" aria-label="CT window preset">${
+        [['lung', 'Lung'], ['mediastinal', 'Mediastinal'], ['bone', 'Bone']].map(([k, l]) =>
+          `<button type="button" class="${APP.ctWindow === k ? 'on' : ''}" data-ctwin="${k}">${l}</button>`
+        ).join('')
+      }</div>`
+    : '';
+
+  $('tgl').innerHTML = `
+    ${ctWinControls}
+    ${!APP.comparePrior ? `<button type="button" class="ob ${APP.roi ? 'on' : ''}" data-act="roitog"><span aria-hidden="true">◉</span> ROI &amp; contour</button>` : ''}
+    ${canComparePrior ? `<button type="button" class="ob ${APP.comparePrior ? 'on' : ''}" data-act="cmp-prior"><span aria-hidden="true">⧉</span> Compare prior</button>` : ''}
+    ${!APP.comparePrior && activeEv.heatmap_url ? `<label><input type="checkbox" data-toggle="heat" ${APP.heat ? 'checked' : ''}> Heatmap</label>` : ''}
+    ${!APP.comparePrior ? `<label><input type="checkbox" data-toggle="tools" ${APP.showTools ? 'checked' : ''}> Measure tools</label>` : ''}`;
+
+  if (APP.comparePrior && canComparePrior) {
+    viewEl.classList.remove('empty-bg');
+    $('viewerCanvas').style.display = 'none';
+    $('labCard').style.display = 'none';
+    $('filmEmpty').style.display = 'none';
+    ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
+    $('cmpWrap').style.display = 'grid';
+    $('cmpWrap').innerHTML = `
+      <div class="cmppane"><img src="${paEv.asset_url}" alt="Current PA chest radiograph"><div class="cmplbl">${paEv.evidence_id} · Current PA</div></div>
+      <div class="cmppane"><img src="${priorEv.asset_url}" alt="Prior PA chest radiograph"><div class="cmplbl">${priorEv.evidence_id} · ${esc(priorEv.view)}</div></div>`;
+    $('viewerCaption').textContent = `Longitudinal comparison: ${priorEv.finding_summary}`;
+    return;
+  }
+
+  $('cmpWrap').style.display = 'none';
+  viewEl.classList.toggle('empty-bg', !activeEv.asset_url);
+  $('viewerCaption').textContent = `${activeEv.evidence_id}: ${activeEv.finding_summary}`;
+  drawActiveEvidence(c, activeEv);
+}
+
+export function drawActiveEvidence(c, ev) {
+  const token = ++APP.renderSeq;
+  const cv = $('viewerCanvas');
+  const labEl = $('labCard');
+  const emptyEl = $('filmEmpty');
+
+  if (!ev.asset_url) {
+    cv.style.display = 'none';
+    emptyEl.style.display = 'none';
+    labEl.style.display = 'block';
+    const vals = ev.raw_metrics?.values || {};
+    labEl.innerHTML = `<h3 style="margin-bottom:10px">${esc(ev.evidence_id)} · ${esc(ev.view)}</h3>
+      <p style="margin-bottom:12px">${esc(ev.finding_summary)}</p>
+      <table class="wl"><thead><tr><th>Biomarker</th><th>Result</th></tr></thead><tbody>
+      ${Object.entries(vals).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td class="mono">${esc(v)}</td></tr>`).join('')}
+      </tbody></table>`;
+    ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
+    return;
+  }
+
+  labEl.style.display = 'none';
+  let url = ev.asset_url;
+  if (ev.modality === 'CT') {
+    url = `/api/assets/${c.case_id}/${ev.study_id}?slice_index=${APP.ctSlice}&window=${APP.ctWindow}`;
+  }
+
+  cv.style.display = 'none';
+  emptyEl.style.display = 'block';
+  emptyEl.textContent = `Loading ${ev.evidence_id}…`;
+  APP.currentImg = null;
+  APP.currentHeatmap = null;
+
+  const img = new Image();
+  img.onload = () => {
+    if (token !== APP.renderSeq) return;
+    APP.currentImg = img;
+    emptyEl.style.display = 'none';
+    cv.style.display = 'block';
+    if (APP.heat && ev.heatmap_url) {
+      const hm = new Image();
+      hm.onload = () => { if (token !== APP.renderSeq) return; APP.currentHeatmap = hm; paintCanvas(c, ev); };
+      hm.onerror = () => paintCanvas(c, ev);
+      hm.src = ev.heatmap_url + '?t=' + Date.now();
+    } else {
+      paintCanvas(c, ev);
+    }
+  };
+  img.onerror = () => {
+    if (token !== APP.renderSeq) return;
+    emptyEl.textContent = `Unable to load image for ${ev.evidence_id}.`;
+  };
+  img.src = url;
+}
+
+export function paintCanvas(c, ev, tempAnn = null) {
+  const img = APP.currentImg;
+  if (!img) return;
+  const cv = $('viewerCanvas');
+  const ctx = cv.getContext('2d');
+  const w = img.naturalWidth || 512;
+  const h = img.naturalHeight || 512;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+
+  ctx.save();
+  ctx.fillStyle = '#0b0f14';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.translate(w / 2 + APP.panX, h / 2 + APP.panY);
+  ctx.scale(APP.zoom, APP.zoom);
+  ctx.translate(-w / 2, -h / 2);
+
+  ctx.filter = APP.origOnly
+    ? 'none'
+    : `brightness(${APP.brightness.toFixed(2)}) contrast(${APP.contrast.toFixed(2)})${APP.invert ? ' invert(1)' : ''}`;
+  ctx.drawImage(img, 0, 0, w, h);
+  ctx.filter = 'none';
+
+  if (!APP.origOnly) {
+    if (APP.heat && APP.currentHeatmap) ctx.drawImage(APP.currentHeatmap, 0, 0, w, h);
+    if (APP.roi && ev.roi) {
+      const r = ev.roi;
+      const rx = r.xmin * w, ry = r.ymin * h, rw = (r.xmax - r.xmin) * w, rh = (r.ymax - r.ymin) * h;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(2, w * 0.004) / APP.zoom;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      if (r.contour && r.contour.length > 2) {
+        ctx.beginPath();
+        ctx.moveTo(r.contour[0][0] * w, r.contour[0][1] * h);
+        for (let i = 1; i < r.contour.length; i++) ctx.lineTo(r.contour[i][0] * w, r.contour[i][1] * h);
+        ctx.closePath();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = Math.max(1.8, w * 0.0035) / APP.zoom;
+        ctx.stroke();
+      }
+      const fs = Math.max(12, Math.round(w * 0.024));
+      ctx.font = `600 ${fs}px Consolas, monospace`;
+      const tag = `${ev.evidence_id}: ${r.label}`;
+      const tw = ctx.measureText(tag).width + 10;
+      ctx.fillStyle = 'rgba(5, 7, 10, 0.84)';
+      ctx.fillRect(rx, Math.max(0, ry - fs - 8), tw, fs + 6);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(tag, rx + 5, Math.max(fs, ry - 6));
+    }
+
+    const key = `${c.case_id}:${ev.study_id}`;
+    const anns = [...(APP.annotations[key] || []), ...(tempAnn ? [tempAnn] : [])];
+    for (const a of anns) {
+      const [p1, p2] = a.p;
+      ctx.strokeStyle = '#fde047';
+      ctx.fillStyle = '#fde047';
+      ctx.lineWidth = 2 / APP.zoom;
+      const fs = Math.max(11, Math.round(w * 0.022));
+      ctx.font = `600 ${fs}px Consolas, monospace`;
+      if (a.t === 'len') {
+        ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+        const mm = (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * (340 / w)).toFixed(1);
+        ctx.fillText(`~${mm} mm (est.)`, (p1[0] + p2[0]) / 2 + 6, (p1[1] + p2[1]) / 2 - 6);
+      } else if (a.t === 'ell') {
+        const cx = (p1[0] + p2[0]) / 2, cy = (p1[1] + p2[1]) / 2;
+        const rx = Math.abs(p2[0] - p1[0]) / 2, ry = Math.abs(p2[1] - p1[1]) / 2;
+        ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2); ctx.stroke();
+        const cm2 = (Math.PI * rx * ry * Math.pow(340 / w, 2) / 100).toFixed(2);
+        ctx.fillText(`~${cm2} cm² (est.)`, cx + rx + 6, cy);
+      }
+    }
+  }
+  ctx.restore();
+
+  $('cnTL').innerHTML = `${esc(c.patient.anonymized_id)}<br>${c.patient.age}${c.patient.sex} · ${esc(c.case_id)}`;
+  $('cnTR').innerHTML = `${esc(ev.modality)} · ${esc(ev.view.split('(')[0].trim())}<br>${ev.modality === 'CT' ? APP.ctWindow.charAt(0).toUpperCase() + APP.ctWindow.slice(1) + ' window' : 'R ← → L'}`;
+  $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}` : `${ev.evidence_id} · ${Math.round(ev.confidence * 100)}%`;
+  $('cnBR').innerHTML = `Zoom ${APP.zoom.toFixed(2)}×${APP.origOnly ? '<br>Original' : ''}`;
+}
+
+export function initCanvasInteraction(onSliceChange) {
+  const cv = $('viewerCanvas');
+  let drag = null;
+
+  const imgPt = e => {
+    const rect = cv.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) * (cv.width / rect.width);
+    const sy = (e.clientY - rect.top) * (cv.height / rect.height);
+    return [
+      (sx - cv.width / 2 - APP.panX) / APP.zoom + cv.width / 2,
+      (sy - cv.height / 2 - APP.panY) / APP.zoom + cv.height / 2,
+    ];
+  };
+
+  cv.addEventListener('wheel', e => {
+    const run = getRun();
+    const ev = run?.evidence?.find(x => x.evidence_id === APP.activeEvId);
+    if (!ev) return;
+    e.preventDefault();
+    if (ev.modality === 'CT' && !e.ctrlKey) {
+      const st = getCase().studies.find(s => s.study_id === ev.study_id);
+      const maxS = Math.max(0, (st?.num_slices || 16) - 1);
+      APP.ctSlice = Math.max(0, Math.min(maxS, APP.ctSlice + (e.deltaY > 0 ? 1 : -1)));
+      onSliceChange();
+      return;
+    }
+    APP.zoom = Math.max(0.5, Math.min(5.0, APP.zoom * (e.deltaY > 0 ? 0.9 : 1.12)));
+    paintCanvas(getCase(), ev);
+  }, { passive: false });
+
+  cv.addEventListener('pointerdown', e => {
+    const run = getRun();
+    const ev = run?.evidence?.find(x => x.evidence_id === APP.activeEvId);
+    if (!ev || !APP.currentImg) return;
+    cv.setPointerCapture(e.pointerId);
+    drag = { tool: APP.tool, cx: e.clientX, cy: e.clientY, px: APP.panX, py: APP.panY, z: APP.zoom, b: APP.brightness, c: APP.contrast, p0: imgPt(e), ev };
+  });
+
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.cx, dy = e.clientY - drag.cy;
+    if (drag.tool === 'pan') { APP.panX = drag.px + dx; APP.panY = drag.py + dy; paintCanvas(getCase(), drag.ev); }
+    else if (drag.tool === 'zoom') { APP.zoom = Math.max(0.5, Math.min(5.0, drag.z * Math.exp(-dy * 0.008))); paintCanvas(getCase(), drag.ev); }
+    else if (drag.tool === 'wl') { APP.contrast = Math.max(0.3, Math.min(3.0, drag.c + dx * 0.008)); APP.brightness = Math.max(0.3, Math.min(2.5, drag.b - dy * 0.008)); paintCanvas(getCase(), drag.ev); }
+    else if (drag.tool === 'len' || drag.tool === 'ell') { paintCanvas(getCase(), drag.ev, { t: drag.tool, p: [drag.p0, imgPt(e)] }); }
+  });
+
+  const finish = e => {
+    if (!drag) return;
+    if (drag.tool === 'len' || drag.tool === 'ell') {
+      const p1 = imgPt(e);
+      if (Math.hypot(p1[0] - drag.p0[0], p1[1] - drag.p0[1]) > 5) {
+        const key = `${APP.caseId}:${drag.ev.study_id}`;
+        (APP.annotations[key] = APP.annotations[key] || []).push({ t: drag.tool, p: [drag.p0, p1] });
+      }
+      paintCanvas(getCase(), drag.ev);
+    }
+    drag = null;
+  };
+  cv.addEventListener('pointerup', finish);
+  cv.addEventListener('pointercancel', finish);
+}
