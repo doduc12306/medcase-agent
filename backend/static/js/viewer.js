@@ -269,8 +269,15 @@ export function paintCanvas(c, ev, tempAnn = null) {
   const ctSliceNote = ev.modality === 'CT' && ev.roi && ev.slice_index != null
     ? (Math.abs(APP.ctSlice - ev.slice_index) <= 1 ? '<br>Lesion plane' : `<br>Lesion on slice ${ev.slice_index + 1}`)
     : '';
+  const orientNote = ev.modality === 'CT'
+    ? `${APP.ctWindow.charAt(0).toUpperCase() + APP.ctWindow.slice(1)} window`
+    : ev.modality === 'PATHOLOGY'
+      ? 'H&amp;E histology'
+      : (ev.view || '').toLowerCase().includes('lateral')
+        ? 'Ant ← → Post'
+        : 'R ← → L';
   $('cnTL').innerHTML = `${esc(c.patient.anonymized_id)}<br>${c.patient.age}${c.patient.sex} · ${esc(c.case_id)}`;
-  $('cnTR').innerHTML = `${esc(ev.modality)} · ${esc(ev.view.split('(')[0].trim())}<br>${ev.modality === 'CT' ? APP.ctWindow.charAt(0).toUpperCase() + APP.ctWindow.slice(1) + ' window' : 'R ← → L'}`;
+  $('cnTR').innerHTML = `${esc(ev.modality)} · ${esc(ev.view.split('(')[0].trim())}<br>${orientNote}`;
   $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}/${ctTotal}${ctSliceNote}` : `${ev.evidence_id} · ${Math.round(ev.confidence * 100)}%`;
   $('cnBR').innerHTML = `Zoom ${APP.zoom.toFixed(2)}×${APP.origOnly ? '<br>Original' : ''}`;
 }

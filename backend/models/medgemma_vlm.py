@@ -307,6 +307,9 @@ class MedGemmaVLM:
             else None
         ) or transformers.AutoModelForImageTextToText
 
+        if device == "cuda":
+            torch.backends.cuda.matmul.allow_tf32 = True
+            torch.backends.cudnn.allow_tf32 = True
         model = model_cls.from_pretrained(model_ref, **kwargs)
         model.eval()
         return processor, model
@@ -371,6 +374,9 @@ class MedGemmaVLM:
         )
 
         image = Image.open(image_path).convert("RGB")
+        # Pre-resize oversized radiographs to MedGemma's native 896px vision resolution for faster preprocessing
+        if max(image.size) > 896:
+            image.thumbnail((896, 896), Image.Resampling.LANCZOS)
         messages = [
             {
                 "role": "user",
@@ -402,7 +408,7 @@ class MedGemmaVLM:
         with torch.inference_mode():
             out = model.generate(
                 **inputs,
-                max_new_tokens=220,
+                max_new_tokens=140,
                 do_sample=False,
                 repetition_penalty=1.18,
                 no_repeat_ngram_size=6,

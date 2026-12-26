@@ -23,8 +23,11 @@ html, body { height: 100%; color-scheme: light; }
 #caseList, #center, #res, #cinfo, #msgs, #list { overscroll-behavior: contain; }
 
 body {
-  font: 14px/1.5 Inter, "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Helvetica Neue", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   color: var(--tx);
   background: var(--bg);
   display: flex;
@@ -45,7 +48,11 @@ button.pri { background: var(--ac); border-color: var(--ac); color: #fff; font-w
 button.pri:hover:not(:disabled) { filter: brightness(1.06); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
-h1, h2, h3 { text-wrap: balance; }
+h1, h2, h3 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
 
 /* Main full-height split: Left Rail + Right Workspace */
 main { flex: 1; min-height: 0; display: flex; }
@@ -283,7 +290,7 @@ button.profile-row:hover, button.profile-row[aria-expanded="true"] { background:
 .pop-sec-title { font-size: 12px; font-weight: 600; color: var(--mu); margin-bottom: 6px; }
 .sc-list { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; font-size: 12px; }
 kbd {
-  font: 600 11px Consolas, "IBM Plex Mono", monospace;
+  font: 600 11px "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   color: var(--tx);
   background: #f1f5f9;
   border: 1px solid var(--ln);
@@ -312,7 +319,7 @@ kbd {
 .sp { flex: 1; }
 .mu { color: var(--mu); }
 .sm { font-size: 12px; }
-.mono { font-family: Consolas, "IBM Plex Mono", monospace; }
+.mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
 
 .card { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
 h3 { font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }

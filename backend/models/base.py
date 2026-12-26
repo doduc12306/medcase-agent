@@ -62,7 +62,7 @@ class VRAMManager:
             if model_name in self._models:
                 del self._models[model_name]
                 self._devices.pop(model_name, None)
-                self.release_cache()
+                self.release_cache(force=True)
 
     def unload_all(self, include_ollama: bool = False) -> dict[str, Any]:
         """Unload all PyTorch models from GPU/RAM and optionally evict the Ollama model from VRAM."""
@@ -70,7 +70,7 @@ class VRAMManager:
             removed = list(self._models.keys())
             self._models.clear()
             self._devices.clear()
-            self.release_cache()
+            self.release_cache(force=True)
 
         ollama_evicted = False
         if include_ollama:
@@ -92,7 +92,10 @@ class VRAMManager:
 
         return {"unloaded_models": removed, "ollama_evicted": ollama_evicted, "status": self.status()}
 
-    def release_cache(self) -> None:
+    def release_cache(self, force: bool = False) -> None:
+        if not force and not get_settings().low_vram_mode:
+            self.record_vram_usage()
+            return
         gc.collect()
         if self.cuda_available():
             try:

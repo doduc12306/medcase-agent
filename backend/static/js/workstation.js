@@ -151,7 +151,7 @@ export function renderRightPanel(c, run) {
       <span>${v.has_conflict_alert ? '⚠ Cross-modal conflict' : '✓ ' + esc(fmtStatus(v.status))}</span>
       <span class="cnt">${(v.consistency_score * 100).toFixed(0)}%</span>
     </div>
-    <div class="series">Opened ${run.telemetry.studies_fetched}/${run.telemetry.studies_total} · Saved ${run.telemetry.estimated_token_savings_pct}% tokens · ${(run.telemetry.total_latency_ms / 1000).toFixed(1)} s</div>`;
+    <div class="series">Opened ${run.telemetry.studies_fetched}/${run.telemetry.studies_total} studies · ${run.telemetry.studies_skipped} skipped · −${run.telemetry.estimated_token_savings_pct}% tokens · ${(run.telemetry.total_latency_ms / 1000).toFixed(1)} s</div>`;
 
     if (v.has_conflict_alert) {
       html += `<div class="alert"><b>Cross-modal conflict alert</b>${esc(r.conflict_banner_message)}</div>`;
@@ -159,7 +159,7 @@ export function renderRightPanel(c, run) {
       html += `<div class="alert ok"><b>Primary assessment (AI draft)</b>${esc(r.primary_diagnosis)}</div>`;
     }
 
-    html += `<div class="grp"><span>Grounded evidence &amp; BiomedCLIP</span><span class="cnt">${run.evidence.length}</span></div>`;
+    html += `<div class="grp"><span>Evidence &amp; cross-modal check</span><span class="cnt">${run.evidence.length}</span></div>`;
     for (const ev of run.evidence) {
       const sc = (v.cross_modal_scores || []).find(s => s.evidence_id === ev.evidence_id);
       const st = reviews[ev.evidence_id];
@@ -169,7 +169,7 @@ export function renderRightPanel(c, run) {
         <div>
           <button type="button" class="ec ${!APP.comparePrior && APP.activeEvId === ev.evidence_id ? 'sel' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id}</button>
           <b>${esc(ev.modality)}</b> · ${esc(ev.key_pathology)}${st === 'confirmed' ? ' ✓' : ''}
-          <div class="sm mu" style="margin-top:2px">${sc ? `${sc.supports_hypothesis ? 'Supports' : 'Normal / neg'} (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(3)})` : esc(ev.view)}</div>
+          <div class="sm mu" style="margin-top:2px">${sc ? `${sc.supports_hypothesis ? 'Supports finding' : 'Normal / refutes'} (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(3)})` : esc(ev.view)}</div>
         </div>
         <div class="mb ${isNeg ? 'neg' : ''}" title="Confidence ${Math.round(ev.confidence * 100)}%"><i style="width:${barW}%"></i></div>
         <div>
