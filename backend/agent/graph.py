@@ -184,6 +184,41 @@ def _select_next_actions_policy(
     return actions, guideline_query, rationale
 
 
+def _compact_evidence_for_llm(evidence: list[EvidenceItem], verification: Any | None = None) -> list[dict[str, Any]]:
+    """Build compact, noise-free structured evidence from all 4 sub-models (no 24-point contours or URLs)."""
+    bm_by_ev = {
+        sc.evidence_id: {"margin": sc.relative_margin, "supports": sc.supports_hypothesis}
+        for sc in (verification.cross_modal_scores if verification else [])
+    }
+    items: list[dict[str, Any]] = []
+    for e in evidence:
+        row: dict[str, Any] = {
+            "id": e.evidence_id,
+            "study_id": e.study_id,
+            "modality": e.modality,
+            "view": e.view,
+            "key_pathology": e.key_pathology,
+            "polarity": e.finding_polarity,
+            "confidence": e.confidence,
+            "finding": e.finding_summary,
+        }
+        cxr_probs = (e.raw_metrics or {}).get("cxr_probs") or {}
+        if cxr_probs:
+            row["cxr_top_findings"] = dict(list(cxr_probs.items())[:3])
+        if e.roi is not None:
+            row["roi"] = {
+                "label": e.roi.label,
+                "box": [e.roi.ymin, e.roi.xmin, e.roi.ymax, e.roi.xmax],
+            }
+        if e.evidence_id in bm_by_ev:
+            row["biomedclip"] = bm_by_ev[e.evidence_id]
+        lab_vals = (e.raw_metrics or {}).get("values") or {}
+        if lab_vals:
+            row["lab_values"] = lab_vals
+        items.append(row)
+    return items
+
+
 def planner_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
     step = state.get("step", 0) + 1
     case = state["case"]
@@ -223,9 +258,9 @@ def planner_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
     missing = state["verification"].missing_modalities if state.get("verification") else []
     actions, guideline_query, rationale = _select_next_actions_policy(case, fetched_ids, evidence, missing)
 
-    # Optionally consult live Orchestrator LLM in colab/local-gpu/hybrid mode
-    # Guardrail: LLM may select/prioritize only among clinically eligible thoracic studies
-    # (never opening unrelated distractors like ECG/US/extremity XR) and preserves CT window plans.
+    # Consult live Orchestrator LLM on escalation steps (Step 2+) once Step 1 PA evidence exists.
+    # Step 1 always deterministically opens first-line PA CXR (saves 1 LLM round-trip & prevents premature CT/Pathology).
+    # Guardrail: LLM may select/prioritize only among clinically eligible thoracic studies and preserves CT window plans.
     eligible_ids = {
         s.study_id
         for s in case.studies
@@ -233,15 +268,12 @@ def planner_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
         and s.modality in {"CXR", "PRIOR_CXR", "CT", "PATHOLOGY", "LAB"}
         and not any(k in (s.view + " " + s.description).lower() for k in ("foot", "ankle", "knee", "wrist", "hand", "orthopedic"))
     }
-    if get_settings().use_remote_llm and eligible_ids and actions:
+    if get_settings().use_remote_llm and evidence and eligible_ids and actions:
         llm_prompt = json.dumps(
             {
                 "patient": case.patient.model_dump(),
                 "available_unfetched_studies": [s for s in study_index if s["study_id"] in eligible_ids],
-                "current_evidence": [
-                    {"id": e.evidence_id, "modality": e.modality, "finding": e.finding_summary, "polarity": e.finding_polarity}
-                    for e in evidence
-                ],
+                "current_evidence": _compact_evidence_for_llm(evidence, state.get("verification")),
                 "verifier_missing": missing,
                 "policy_suggested_ids": [a["study_id"] for a in actions],
             },
@@ -831,7 +863,7 @@ def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
             f"{case.patient.chief_complaint}): {primary_dx}. {verification.explanation}"
         )
 
-        # Optional live LLM synthesis in non-mock modes (100% evidence-grounded; zero ground_truth)
+        # Optional live LLM synthesis in non-mock modes (compact structured outputs from all 4 sub-models; zero ground_truth)
         if settings.use_remote_llm:
             llm_out = _call_orchestrator_llm(
                 REPORTER_SYSTEM_PROMPT,
@@ -839,9 +871,10 @@ def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                     {
                         "patient": case.patient.model_dump(),
                         "verification_status": verification.status.value,
+                        "consistency_score": verification.consistency_score,
                         "verification_explanation": verification.explanation,
-                        "evidence": [e.model_dump() for e in evidence],
-                        "guidelines": guideline_hits,
+                        "evidence": _compact_evidence_for_llm(evidence, verification),
+                        "guidelines": [{"id": g["id"], "source": g["source"], "recommendation": g["recommendation"]} for g in guideline_hits],
                     }
                 ),
             )

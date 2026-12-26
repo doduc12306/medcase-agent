@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any
 
-from backend.agent.graph import _call_orchestrator_llm
+from backend.agent.graph import _call_orchestrator_llm, _compact_evidence_for_llm
 from backend.config import get_settings
 from backend.schemas.agent import CaseRunResult
 from backend.schemas.case import CaseMetadata
@@ -179,23 +179,25 @@ def answer_case_question(
 
     if settings.use_remote_llm:
         context: dict[str, Any] = {
+            "case_id": case.case_id,
             "patient": case.patient.model_dump(),
+            "report_draft": {
+                "primary_diagnosis": run_result.report.primary_diagnosis,
+                "differential_diagnoses": run_result.report.differential_diagnoses,
+                "clinical_summary": run_result.report.clinical_summary,
+            },
+            "selective_retrieval": {
+                "fetched_studies": run_result.fetched_study_ids,
+                "skipped_studies": run_result.skipped_study_ids,
+                "token_savings_pct": run_result.telemetry.estimated_token_savings_pct,
+            },
             "verification": {
                 "status": run_result.verification.status.value,
                 "consistency_score": run_result.verification.consistency_score,
                 "explanation": run_result.verification.explanation,
                 "conflict_pairs": [p.model_dump() for p in run_result.verification.conflict_pairs],
             },
-            "evidence": [
-                {
-                    "id": e.evidence_id,
-                    "modality": e.modality,
-                    "view": e.view,
-                    "finding": e.finding_summary,
-                    "polarity": e.finding_polarity,
-                }
-                for e in run_result.evidence
-            ],
+            "evidence": _compact_evidence_for_llm(run_result.evidence, run_result.verification),
             "guidelines": run_result.report.guideline_references,
             "physician_question": question,
         }
