@@ -12,11 +12,11 @@ from backend.schemas.safety import CaseChatResponse
 
 CHAT_SYSTEM_PROMPT = """You are a clinical thoracic decision-support assistant answering a reviewing physician's follow-up question.
 Rules:
-1. Answer ONLY from the provided patient history, retrieved evidence [E1], [E2], ..., verification verdict, and guidelines.
-2. NEVER invent findings or modalities that were not retrieved.
-3. Cite exact evidence tags like [E1], [E2] inline for every claim.
+1. Reply directly to the physician's question in the same language they used (English, Cantonese, or Vietnamese).
+2. Base ALL clinical claims strictly on the provided patient history, retrieved evidence [E1], [E2], ..., verification verdict, and guidelines. NEVER invent unretrieved findings or modalities.
+3. Cite exact evidence tags like [E1], [E2] inline whenever referencing clinical findings.
 4. Keep the answer concise (2-4 sentences).
-5. Respond ONLY with valid JSON: {"answer": "...", "cited_evidence_ids": ["E1", ...]}.
+5. Prefer valid JSON: {"answer": "...", "cited_evidence_ids": ["E1", ...]}.
 """
 
 
@@ -125,6 +125,50 @@ def _deterministic_grounded_answer(
     )
 
 
+def _call_chat_llm_text(system_prompt: str, user_prompt: str) -> tuple[str | None, list[str]]:
+    """Call Orchestrator LLM for free-form physician Q&A, accepting either JSON or clean plain text."""
+    settings = get_settings()
+    if not settings.use_remote_llm:
+        return None, []
+
+    # Try structured JSON path first
+    llm_out = _call_orchestrator_llm(system_prompt, user_prompt)
+    if llm_out and llm_out.get("answer"):
+        ans = str(llm_out["answer"]).strip()
+        raw_ids = llm_out.get("cited_evidence_ids") or re.findall(r"\[(E\d+)\]", ans)
+        return ans, list(raw_ids)
+
+    # Fallback: plain-text Ollama chat call in case the model replied directly without JSON braces
+    try:
+        import httpx
+
+        base = settings.llm_base_url.rstrip("/")
+        if ("11434" in base) or (settings.llm_api_key.lower() == "ollama"):
+            ollama_root = base[:-3] if base.endswith("/v1") else base
+            resp = httpx.post(
+                f"{ollama_root}/api/chat",
+                json={
+                    "model": settings.llm_model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt.replace('5. Prefer valid JSON: {"answer": "...", "cited_evidence_ids": ["E1", ...]}.', "5. Reply in clear, concise plain text.")},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "stream": False,
+                    "think": False,
+                    "keep_alive": "30m",
+                    "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 240},
+                },
+                timeout=httpx.Timeout(connect=2.0, read=18.0, write=5.0, pool=2.0),
+            )
+            resp.raise_for_status()
+            txt = re.sub(r"<think>.*?</think>", "", resp.json().get("message", {}).get("content", "") or "", flags=re.DOTALL).strip()
+            if txt:
+                return txt, re.findall(r"\[(E\d+)\]", txt)
+    except Exception:
+        pass
+    return None, []
+
+
 def answer_case_question(
     case: CaseMetadata,
     run_result: CaseRunResult,
@@ -155,10 +199,8 @@ def answer_case_question(
             "guidelines": run_result.report.guideline_references,
             "physician_question": question,
         }
-        llm_out = _call_orchestrator_llm(CHAT_SYSTEM_PROMPT, json.dumps(context, ensure_ascii=False))
-        if llm_out and llm_out.get("answer"):
-            ans = str(llm_out["answer"]).strip()
-            raw_ids = llm_out.get("cited_evidence_ids") or re.findall(r"\[(E\d+)\]", ans)
+        ans, raw_ids = _call_chat_llm_text(CHAT_SYSTEM_PROMPT, json.dumps(context, ensure_ascii=False))
+        if ans:
             cited = [eid for eid in dict.fromkeys(raw_ids) if eid in valid_ids]
             return CaseChatResponse(
                 case_id=case.case_id,

@@ -315,7 +315,10 @@ export async function sendChat(text) {
     });
     pending.t = res.answer;
     pending.cites = res.cited_evidence_ids || [];
-    pending.src = 'Grounded in case evidence';
+    const bk = res.backend || '';
+    pending.src = bk && !bk.includes('mock') && !bk.includes('fallback')
+      ? `${bk} · grounded in case evidence`
+      : 'Grounded summary (LLM offline / preview mode)';
   } catch (err) {
     pending.t = 'Could not answer: ' + err.message;
     pending.src = 'Error';
