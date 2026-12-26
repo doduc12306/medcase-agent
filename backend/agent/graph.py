@@ -346,23 +346,27 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
             tool_calls.append(tc_fetch)
             _emit(state, AgentStepEvent(event_type="tool_call", step=step, node="executor", message=tc_fetch.summary, payload=tc_fetch.model_dump()))
 
-            # 1) CXR Classifier + Grad-CAM
-            t0 = time.perf_counter()
-            cxr_res = vision_server.analyze_cxr(case.case_id, study_id)
-            dt = (time.perf_counter() - t0) * 1000.0
-            tc_cxr = ToolCallRecord(
-                step=step,
-                server="vision",
-                tool_name="analyze_cxr",
-                arguments={"case_id": case.case_id, "study_id": study_id},
-                summary=f"CXR classifier: {cxr_res['primary_pathology']} (conf {cxr_res['confidence']:.2f}, polarity={cxr_res['finding_polarity']}).",
-                latency_ms=round(dt, 1),
-                estimated_tokens=180,
-            )
-            tool_calls.append(tc_cxr)
-            _emit(state, AgentStepEvent(event_type="tool_call", step=step, node="executor", message=tc_cxr.summary, payload=tc_cxr.model_dump()))
+            # 1) Frontal PA/AP CXR Classifier + Grad-CAM (TorchXRayVision DenseNet-121 is trained on frontal views;
+            # skip on Lateral views to prevent out-of-domain false positives and rely on multi-view MedGemma VLM)
+            is_lateral = "lateral" in fetched["view"].lower()
+            cxr_res: dict[str, Any] | None = None
+            if not is_lateral:
+                t0 = time.perf_counter()
+                cxr_res = vision_server.analyze_cxr(case.case_id, study_id)
+                dt = (time.perf_counter() - t0) * 1000.0
+                tc_cxr = ToolCallRecord(
+                    step=step,
+                    server="vision",
+                    tool_name="analyze_cxr",
+                    arguments={"case_id": case.case_id, "study_id": study_id},
+                    summary=f"CXR classifier: {cxr_res['primary_pathology']} (conf {cxr_res['confidence']:.2f}, polarity={cxr_res['finding_polarity']}).",
+                    latency_ms=round(dt, 1),
+                    estimated_tokens=180,
+                )
+                tool_calls.append(tc_cxr)
+                _emit(state, AgentStepEvent(event_type="tool_call", step=step, node="executor", message=tc_cxr.summary, payload=tc_cxr.model_dump()))
 
-            # 2) Specialist MedGemma VLM
+            # 2) Specialist MedGemma VLM (multi-view: Frontal PA, Lateral, Prior PA)
             t0 = time.perf_counter()
             vlm_res = vision_server.analyze_medical_image(
                 case_id=case.case_id,
@@ -385,7 +389,7 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
             _emit(state, AgentStepEvent(event_type="tool_call", step=step, node="executor", message=tc_vlm.summary, payload=tc_vlm.model_dump()))
 
             # 3) MedSAM ROI Segmentation if positive/seed box present
-            seed_box = cxr_res.get("seed_roi") or vlm_res.get("proposed_roi")
+            seed_box = (cxr_res.get("seed_roi") if cxr_res else None) or vlm_res.get("proposed_roi")
             roi_obj: ROIBox | None = None
             if seed_box:
                 t0 = time.perf_counter()
@@ -395,7 +399,7 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                     modality=modality,
                     image_path=fetched["image_path"],
                     seed_box=seed_box,
-                    label=vlm_res.get("key_pathology") or cxr_res["primary_pathology"],
+                    label=vlm_res.get("key_pathology") or (cxr_res["primary_pathology"] if cxr_res else "Finding"),
                 )
                 dt = (time.perf_counter() - t0) * 1000.0
                 if seg_res.get("roi"):
@@ -412,23 +416,30 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 tool_calls.append(tc_seg)
                 _emit(state, AgentStepEvent(event_type="tool_call", step=step, node="executor", message=tc_seg.summary, payload=tc_seg.model_dump()))
 
-            # Dual-model CXR fusion: combine specialist MedGemma VLM with TorchXRayVision DenseNet-121
+            # Combine MedGemma VLM with in-domain frontal TorchXRayVision DenseNet-121 (frontal PA only)
             vlm_pol = vlm_res["finding_polarity"]
-            cxr_pol = cxr_res["finding_polarity"]
-            cxr_top_prob = max((cxr_res.get("top_findings") or {}).values(), default=0.0)
-            if vlm_pol == "positive":
-                polarity = "positive"
-                key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
-            elif cxr_pol == "positive" and cxr_top_prob >= 0.65:
-                # High-confidence DenseNet-121 chest-radiograph abnormality caught even when VLM is conservative
-                polarity = "positive"
-                key_path = cxr_res["primary_pathology"]
-            elif vlm_pol != "indeterminate":
-                polarity = vlm_pol
-                key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
+            if cxr_res is not None:
+                cxr_pol = cxr_res["finding_polarity"]
+                cxr_top_prob = max((cxr_res.get("top_findings") or {}).values(), default=0.0)
+                if vlm_pol == "positive":
+                    polarity = "positive"
+                    key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
+                elif cxr_pol == "positive" and cxr_top_prob >= 0.56:
+                    # Aligned with verifier escalation threshold (0.56) on frontal PA views
+                    polarity = "positive"
+                    key_path = cxr_res["primary_pathology"]
+                elif vlm_pol != "indeterminate":
+                    polarity = vlm_pol
+                    key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
+                else:
+                    polarity = cxr_pol
+                    key_path = cxr_res["primary_pathology"]
+                ev_conf = round(max(vlm_res["confidence"], cxr_res["confidence"]), 3)
             else:
-                polarity = cxr_pol
-                key_path = cxr_res["primary_pathology"]
+                polarity = vlm_pol if vlm_pol != "indeterminate" else "negative"
+                key_path = vlm_res["key_pathology"] or ("Normal" if polarity == "negative" else "Lateral thoracic finding")
+                ev_conf = round(float(vlm_res["confidence"]), 3)
+
             if not primary_hypothesis and polarity == "positive":
                 primary_hypothesis = key_path
 
@@ -438,17 +449,17 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 modality=modality,
                 view=fetched["view"],
                 asset_url=fetched["asset_url"],
-                heatmap_url=cxr_res.get("heatmap_url"),
+                heatmap_url=cxr_res.get("heatmap_url") if cxr_res else None,
                 finding_summary=vlm_res["finding_summary"],
                 finding_polarity=polarity,
                 key_pathology=key_path,
-                confidence=round(max(vlm_res["confidence"], cxr_res["confidence"]), 3),
+                confidence=ev_conf,
                 roi=roi_obj,
                 raw_metrics={
-                    "cxr_probs": cxr_res["top_findings"],
+                    "cxr_probs": cxr_res["top_findings"] if cxr_res else {},
                     "vlm_backend": vlm_res.get("backend"),
                     "fallback_reason": vlm_res.get("fallback_reason"),
-                    "cxr_backend": cxr_res.get("backend"),
+                    "cxr_backend": cxr_res.get("backend") if cxr_res else "skipped-lateral-ood",
                 },
             )
             evidence.append(ev)

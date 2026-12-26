@@ -158,7 +158,7 @@ class CXRAnalyzer:
             heatmap_out_path.write_bytes(_generate_gaussian_heatmap_png(width, height, roi))
 
         sorted_top = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)[:5]
-        polarity = "positive" if top_score >= 0.58 else "negative"
+        polarity = "positive" if top_score >= 0.56 else "negative"
         return {
             "top_findings": dict(sorted_top),
             "primary_pathology": top_name if polarity == "positive" else "No acute cardiopulmonary abnormality",

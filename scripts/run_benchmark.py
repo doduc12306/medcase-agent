@@ -145,11 +145,15 @@ def build_benchmark30_cohort(
     chosen_pos = _stratified_sample_positives(positives, min(n_real_pos, len(positives)), rng)
     chosen_neg = normals[: min(n_real_neg, len(normals))]
 
-    # Conflict stress-test pool: prefer unseen positive PA cases first, cycling deterministically if pool is small
+    # Conflict stress-test pool: strictly parenchymal/pleural pulmonary findings (opacity, effusion, nodule)
+    # that genuinely contradict a normal lung CT + normal WBC/CRP (exclude cardiomegaly, which does not conflict with normal lung CT/CRP).
+    pulmonary_pos = [x for x in positives if x["tag"] in {"opacity", "effusion", "nodule"}]
+    if len(pulmonary_pos) < 4:
+        pulmonary_pos = list(positives)
     used_pos_uids = {x["meta"]["uid"] for x in chosen_pos}
-    remaining_pos = [x for x in positives if x["meta"]["uid"] not in used_pos_uids]
-    rng.shuffle(remaining_pos)
-    conflict_pa_pool = remaining_pos + list(chosen_pos)
+    remaining_pulm = [x for x in pulmonary_pos if x["meta"]["uid"] not in used_pos_uids]
+    rng.shuffle(remaining_pulm)
+    conflict_pa_pool = remaining_pulm + [x for x in pulmonary_pos if x["meta"]["uid"] in used_pos_uids]
     conflict_lat_pool = normals[len(chosen_neg) :] + list(chosen_neg)
 
     real_ct_norm = (real_assets_dir / "ct_normal.npy") if real_assets_dir else (PROJECT_ROOT / "data" / "real_ct_pathology" / "ct_normal.npy")
@@ -544,9 +548,7 @@ def evaluate_case_real(case_id: str, store: CaseStore) -> list[dict[str, Any]]:
     for s in case.studies:
         if s.study_id in ev_by_study:
             aao_polarities.append(ev_by_study[s.study_id].finding_polarity)
-        elif s.modality in {"CXR", "PRIOR_CXR"} and s.file_path and (
-            "lateral" in s.view.lower() or s.clinical_priority != "auxiliary"
-        ):
+        elif s.modality in {"CXR", "PRIOR_CXR"} and s.file_path and "lateral" not in s.view.lower() and s.clinical_priority != "auxiliary":
             retrieval_server.fetch_imaging_view(case_id, s.study_id)
             cxr_res = vision_server.analyze_cxr(case_id, s.study_id)
             aao_polarities.append(cxr_res["finding_polarity"])
