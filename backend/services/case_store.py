@@ -78,8 +78,28 @@ class CaseStore:
             raise FileNotFoundError(f"CT study '{study_id}' has no file_path")
         png_bytes, meta = render_ct_slice_png(vol_path, slice_index=slice_index, window=window)
         out_path = self.rendered_dir / f"{case_id}_{study_id}_s{meta['slice_index']}_{window}.png"
-        out_path.write_bytes(png_bytes)
+        if (not out_path.exists()) or (out_path.stat().st_mtime_ns < vol_path.stat().st_mtime_ns):
+            out_path.write_bytes(png_bytes)
         return out_path, meta
+
+    def get_web_display_image(self, case_id: str, study_id: str, src_path: Path, max_dim: int = 1024) -> tuple[Path, str]:
+        """
+        Return a fast web-optimized JPEG (~80 KB vs ~1.6 MB raw Open-i PNG) for browser viewing
+        while keeping the original lossless PNG untouched for GPU vision models.
+        """
+        if src_path.stat().st_size <= 250_000:
+            return src_path, "image/png"
+        cached_jpg = self.rendered_dir / f"{case_id}_{study_id}_web.jpg"
+        if cached_jpg.exists() and cached_jpg.stat().st_mtime_ns >= src_path.stat().st_mtime_ns:
+            return cached_jpg, "image/jpeg"
+        from PIL import Image
+
+        with Image.open(src_path) as im:
+            im_rgb = im.convert("RGB")
+            im_rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            cached_jpg.parent.mkdir(parents=True, exist_ok=True)
+            im_rgb.save(cached_jpg, format="JPEG", quality=90, optimize=True)
+        return cached_jpg, "image/jpeg"
 
     def get_heatmap_path(self, case_id: str, study_id: str) -> Path:
         return self.rendered_dir / f"{case_id}_{study_id}_heatmap.png"

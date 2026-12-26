@@ -177,7 +177,8 @@ def get_study_asset(
         img_path = _store.resolve_study_path(case_id, study_id)
         if img_path is None:
             raise HTTPException(status_code=404, detail="Study has no visual asset")
-        return FileResponse(img_path, media_type="image/png", headers=cache_hdr)
+        disp_path, disp_mime = _store.get_web_display_image(case_id, study_id, img_path)
+        return FileResponse(disp_path, media_type=disp_mime, headers=cache_hdr)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:
