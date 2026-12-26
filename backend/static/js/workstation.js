@@ -1,6 +1,6 @@
 /* Streamlined 2-pane imaging workspace: unified bar, film/record center, and 3-tab right inspector */
 import {
-  $, APP, apiJson, esc, fmtStatus, getCase, getDetail, getRun, statusPill, toast,
+  $, APP, apiJson, esc, fmtStatus, getCase, getDetail, getRun, renderMd, statusPill, toast,
 } from './state.js';
 import { renderFilmStage } from './viewer.js';
 import { buildMedicalRecordHTML, getRecordSections } from './record.js';
@@ -195,7 +195,8 @@ export function renderRightPanel(c, run) {
   const chatList = APP.chats[c.case_id] || [];
   $('msgs').innerHTML = chatList.map(m => {
     const cites = (m.cites || []).map(id => `<button type="button" class="ec" data-sel-ev="${id}">${id}</button>`).join('');
-    return `<div class="msg ${m.r}">${esc(m.t)}${cites ? `<div style="margin-top:5px">${cites}</div>` : ''}${m.src ? `<span class="src">${esc(m.src)}</span>` : ''}</div>`;
+    const body = m.r === 'a' ? renderMd(m.t) : esc(m.t);
+    return `<div class="msg ${m.r}"><div class="msg-body">${body}</div>${cites ? `<div style="margin-top:6px">${cites}</div>` : ''}${m.src ? `<span class="src">${esc(m.src)}</span>` : ''}</div>`;
   }).join('');
   $('msgs').scrollTop = 1e9;
 

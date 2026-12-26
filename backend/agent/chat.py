@@ -158,7 +158,7 @@ def _call_chat_llm_text(system_prompt: str, user_prompt: str) -> tuple[str | Non
                     "keep_alive": "30m",
                     "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 240},
                 },
-                timeout=httpx.Timeout(connect=2.0, read=18.0, write=5.0, pool=2.0),
+                timeout=httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0),
             )
             resp.raise_for_status()
             txt = re.sub(r"<think>.*?</think>", "", resp.json().get("message", {}).get("content", "") or "", flags=re.DOTALL).strip()

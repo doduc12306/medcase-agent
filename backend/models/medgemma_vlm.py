@@ -30,6 +30,159 @@ def _extract_json_block(text: str) -> dict[str, Any] | None:
         return None
 
 
+def _extract_kv_fields(text: str) -> dict[str, Any]:
+    """Parse KEY: VALUE lines emitted by MedGemma when it skips JSON braces."""
+    out: dict[str, Any] = {}
+    m_sum = re.search(r"(?im)^\s*finding_summary\s*:\s*(.+)$", text)
+    if m_sum:
+        out["finding_summary"] = m_sum.group(1).strip().strip('"')
+    m_pat = re.search(r"(?im)^\s*key_pathology\s*:\s*(.+)$", text)
+    if m_pat:
+        out["key_pathology"] = m_pat.group(1).strip().strip('"')
+    m_pol = re.search(r"(?im)^\s*finding_polarity\s*:\s*(positive|negative|indeterminate)\b", text)
+    if m_pol:
+        out["finding_polarity"] = m_pol.group(1).lower()
+    m_conf = re.search(r"(?im)^\s*confidence\s*:\s*([0-9]*\.?[0-9]+)", text)
+    if m_conf:
+        out["confidence"] = float(m_conf.group(1))
+    m_roi = re.search(
+        r"(?im)^\s*roi_box\s*:\s*\[\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\]",
+        text,
+    )
+    if m_roi:
+        out["roi_box"] = [float(m_roi.group(i)) for i in range(1, 5)]
+    return out
+
+
+def _clean_summary_text(text: str, max_len: int = 360) -> str:
+    """Strip leaked metadata lines / markdown noise and avoid mid-word truncation."""
+    # Remove any trailing KEY_VALUE metadata block if present
+    cleaned = re.split(r"(?im)^\s*(?:finding_summary|key_pathology|finding_polarity|confidence|roi_box)\s*:", text)[0]
+    cleaned = re.sub(r"```(?:json)?|```", "", cleaned)
+    cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
+    cleaned = re.sub(r"(?m)^\s*[\*\-]\s+", "", cleaned)
+    cleaned = re.sub(r"(?i)^\s*findings\s*:\s*", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        cleaned = re.sub(r"\s+", " ", text).strip()
+    if len(cleaned) > max_len:
+        cut = cleaned[:max_len]
+        last_dot = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        cleaned = cut[: last_dot + 1].strip() if last_dot > 80 else (cut.rsplit(" ", 1)[0].rstrip(",;:") + "...")
+    elif cleaned and cleaned[-1] not in ".!?)":
+        # If generation truncated mid-sentence/mid-word, trim back to the last complete sentence if available
+        last_dot = max(cleaned.rfind("."), cleaned.rfind("!"), cleaned.rfind("?"))
+        if last_dot > 60:
+            cleaned = cleaned[: last_dot + 1].strip()
+    return cleaned
+
+
+def _infer_polarity_from_prose(text: str) -> str:
+    """
+    Negation-aware polarity inference for radiology prose.
+    Avoids false negatives caused by sentences like 'The heart size appears normal' inside a pneumonia report.
+    """
+    low = text.lower()
+    # Strip negated clauses (e.g. 'no pleural effusion or pneumothorax', 'without focal consolidation')
+    cleaned = re.sub(
+        r"\b(?:no|without|absent|negative for|free of|rules? out|no evidence of|neither)\b[^.;\n]*",
+        " ",
+        low,
+    )
+    pos_terms = (
+        "pneumonia",
+        "consolidation",
+        "opacity",
+        "opacities",
+        "infiltrate",
+        "infiltration",
+        "nodule",
+        "mass",
+        "lesion",
+        "effusion",
+        "cardiomegaly",
+        "enlarged heart",
+        "enlarged cardiac",
+        "atelectasis",
+        "pneumothorax",
+        "edema",
+        "adenocarcinoma",
+        "carcinoma",
+        "malignan",
+        "tumor",
+        "abnormal",
+    )
+    if any(t in cleaned for t in pos_terms):
+        return "positive"
+    if any(
+        k in low
+        for k in (
+            "no acute",
+            "lungs are clear",
+            "clear lung",
+            "clear bilateral",
+            "normal chest",
+            "unremarkable",
+            "within normal limits",
+            "no focal",
+            "normal lung",
+        )
+    ):
+        return "negative"
+    return "indeterminate"
+
+
+def _parse_medgemma_output(decoded: str) -> dict[str, Any]:
+    """Unified parser for MedGemma responses (JSON, KEY: VALUE, or raw radiology prose)."""
+    parsed = _extract_json_block(decoded) or _extract_kv_fields(decoded)
+    raw_summary = str(parsed.get("finding_summary") or "").strip()
+    summary = _clean_summary_text(raw_summary if raw_summary else decoded)
+
+    polarity = str(parsed.get("finding_polarity", "indeterminate")).lower().strip()
+    if polarity not in {"positive", "negative", "indeterminate"}:
+        polarity = "indeterminate"
+    if polarity == "indeterminate":
+        polarity = _infer_polarity_from_prose(summary or decoded)
+
+    pathology = str(parsed.get("key_pathology") or "").strip()
+    if not pathology or pathology.lower() in {"unspecified", "none", "null"}:
+        if polarity == "negative":
+            pathology = "Normal"
+        else:
+            # Extract first matching pathology label from summary
+            low = (summary + " " + decoded).lower()
+            for lbl in (
+                "Lung adenocarcinoma",
+                "Pulmonary nodule",
+                "Pneumonia",
+                "Consolidation",
+                "Pleural effusion",
+                "Cardiomegaly",
+                "Lung opacity",
+                "Atelectasis",
+                "Pneumothorax",
+                "Pulmonary edema",
+            ):
+                if lbl.lower().split()[-1] in low:
+                    pathology = lbl
+                    break
+            else:
+                pathology = "Thoracic abnormality"
+
+    try:
+        confidence = float(parsed.get("confidence", 0.80))
+    except Exception:
+        confidence = 0.80
+    roi = _validate_normalized_box(parsed.get("roi_box"), label=pathology, confidence=confidence)
+    return {
+        "finding_summary": summary,
+        "key_pathology": pathology,
+        "finding_polarity": polarity,
+        "confidence": round(max(0.0, min(1.0, confidence)), 3),
+        "proposed_roi": roi.model_dump() if roi else None,
+    }
+
+
 def _validate_normalized_box(box: Any, label: str, confidence: float) -> ROIBox | None:
     """Geometric sanity check on VLM-proposed normalized [ymin, xmin, ymax, xmax] box."""
     if not isinstance(box, (list, tuple)) or len(box) != 4:
@@ -168,8 +321,9 @@ class MedGemmaVLM:
             f"You are a board-certified thoracic specialist analyzing a {modality} medical image.\n"
             f"Clinical context/question: {clinical_question}\n"
             f"{cxr_checklist}"
-            "Respond ONLY with valid JSON containing keys: "
-            '"finding_summary" (concise clinical description), '
+            "Output ONLY a single compact JSON object starting with { and ending with }. "
+            "Do NOT write a FINDINGS header, bullet list, or text outside JSON.\n"
+            'Required JSON keys: "finding_summary" (1-2 concise clinical sentences, max 35 words), '
             '"key_pathology" (short label or "Normal"), '
             '"finding_polarity" ("positive" | "negative" | "indeterminate"), '
             '"confidence" (float 0..1), and "roi_box". '
@@ -196,33 +350,13 @@ class MedGemmaVLM:
 
         input_len = inputs["input_ids"].shape[-1]
         with torch.inference_mode():
-            out = model.generate(**inputs, max_new_tokens=220, do_sample=False)
+            out = model.generate(**inputs, max_new_tokens=260, do_sample=False)
         decoded = processor.decode(out[0][input_len:], skip_special_tokens=True).strip()
         vram.record_vram_usage()
 
-        parsed = _extract_json_block(decoded) or {}
-        summary = str(parsed.get("finding_summary") or decoded[:400])
-        polarity = str(parsed.get("finding_polarity", "indeterminate")).lower()
-        if polarity not in {"positive", "negative", "indeterminate"}:
-            polarity = "indeterminate"
-        if polarity == "indeterminate" and not parsed:
-            low = summary.lower()
-            if any(k in low for k in ("no acute", "clear lung", "normal", "unremarkable", "no evidence of")):
-                polarity = "negative"
-            elif any(k in low for k in ("consolidation", "pneumonia", "nodule", "mass", "effusion", "cardiomegaly", "adenocarcinoma", "opacity", "atelectasis")):
-                polarity = "positive"
-        pathology = str(parsed.get("key_pathology", "Unspecified"))
-        confidence = float(parsed.get("confidence", 0.78))
-        roi = _validate_normalized_box(parsed.get("roi_box"), label=pathology, confidence=confidence)
-
-        return {
-            "finding_summary": summary,
-            "key_pathology": pathology,
-            "finding_polarity": polarity,
-            "confidence": round(max(0.0, min(1.0, confidence)), 3),
-            "proposed_roi": roi.model_dump() if roi else None,
-            "backend": settings.medgemma_model_id,
-        }
+        res = _parse_medgemma_output(decoded)
+        res["backend"] = settings.medgemma_model_id
+        return res
 
     def _analyze_mock(
         self,

@@ -327,7 +327,11 @@ button.ec.sel { border-color: var(--ac); background: var(--ac); color: #fff; }
 
 /* Chat panel (Light mode, only shown on Assistant tab) */
 #msgs { flex: 1; overflow: auto; padding: 12px 14px; min-height: 0; background: #fff; }
-.msg { max-width: 95%; border-radius: 12px; padding: 9px 12px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.msg { max-width: 95%; border-radius: 12px; padding: 9px 12px; margin-bottom: 8px; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.msg.u { white-space: pre-wrap; }
+.msg .md-ul { margin: 4px 0 4px 18px; padding: 0; }
+.msg .md-ul li { margin: 2px 0; }
+.msg .md-gap { height: 6px; }
 .msg.a { background: #f4f7fa; border: 1px solid #e6ebf1; color: var(--tx); }
 .msg.u { background: var(--acs); border: 1px solid #d4e4ef; color: var(--navy); margin-left: auto; }
 .msg .src { display: block; font-size: 10.5px; color: var(--mu); margin-top: 4px; }

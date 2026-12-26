@@ -9,6 +9,34 @@ export const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({
   '"': '&quot;',
 }[m]));
 
+/* Safe minimal Markdown formatter (HTML-escaped first: supports **bold**, *italic*, bullets, inline [E1] links) */
+export function renderMd(text) {
+  const safe = esc(text);
+  const inline = s => s
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:]|$)/g, '$1<em>$2</em>')
+    .replace(/`([^`\n]+)`/g, '<code class="mono">$1</code>')
+    .replace(/\[(E\d+)\]/g, '<button type="button" class="ec" data-sel-ev="$1">$1</button>');
+
+  const lines = safe.split(/\r?\n/);
+  const out = [];
+  let inList = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    const bullet = line.match(/^\s*[\*\-]\s+(.*)$/);
+    if (bullet) {
+      if (!inList) { out.push('<ul class="md-ul">'); inList = true; }
+      out.push(`<li>${inline(bullet[1])}</li>`);
+    } else {
+      if (inList) { out.push('</ul>'); inList = false; }
+      if (line.trim() === '') out.push('<div class="md-gap"></div>');
+      else out.push(`<div>${inline(line)}</div>`);
+    }
+  }
+  if (inList) out.push('</ul>');
+  return out.join('');
+}
+
 export const APP = {
   health: null,
   cases: [],

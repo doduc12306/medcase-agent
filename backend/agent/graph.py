@@ -75,7 +75,7 @@ def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, An
                         "keep_alive": "30m",
                         "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 240},
                     },
-                    timeout=httpx.Timeout(connect=2.0, read=18.0, write=5.0, pool=2.0),
+                    timeout=httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0),
                 )
                 resp.raise_for_status()
             except Exception:

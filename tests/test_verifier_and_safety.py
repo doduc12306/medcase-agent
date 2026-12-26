@@ -136,3 +136,41 @@ def test_pa_positive_with_lateral_negative_alone_is_not_false_conflict() -> None
     ver = verify_case_evidence(case, [ev_pa, ev_lat], {}, "Cardiomegaly")
     assert ver.status == VerificationStatus.SUPPORTED
     assert ver.has_conflict_alert is False
+
+
+def test_medgemma_parser_handles_prose_kv_and_negation_cleanly() -> None:
+    """Real MedGemma prose ('heart size appears normal' + 'left upper lobe opacity') & KEY:VALUE outputs parse accurately."""
+    from backend.models.medgemma_vlm import _parse_medgemma_output
+
+    prose_pos = (
+        "FINDINGS:\n"
+        "* **Cardiomediastinal silhouette:** The heart size appears normal. The mediastinum is unremarkable.\n"
+        "* **Lung fields:** There is a significant opacity in the left upper lobe, suggestive of consolidation or pneumonia.\n"
+        "* **Pleura:** No pleural effusion or pneumothora"
+    )
+    res_pos = _parse_medgemma_output(prose_pos)
+    assert res_pos["finding_polarity"] == "positive"
+    assert "**" not in res_pos["finding_summary"]
+    assert not res_pos["finding_summary"].endswith("pneumothora")
+
+    kv_out = (
+        "FINDINGS: The heart size appears normal. The lung fields show a hazy opacity in the right lower lung field.\n\n"
+        "FINDING_SUMMARY: Right lower lung opacity, potentially pneumonia.\n"
+        "KEY_PATHOLOGY: Right lower lung opacity\n"
+        "FINDING_POLARITY: positive\n"
+        "CONFIDENCE: 0.8\n"
+        "ROI_BOX: [0.2, 0.3,"
+    )
+    res_kv = _parse_medgemma_output(kv_out)
+    assert res_kv["finding_polarity"] == "positive"
+    assert res_kv["key_pathology"] == "Right lower lung opacity"
+    assert "ROI_BOX" not in res_kv["finding_summary"]
+    assert res_kv["finding_summary"] == "Right lower lung opacity, potentially pneumonia."
+
+    prose_norm = (
+        "FINDINGS: The heart size appears normal. The lungs are clear. "
+        "No focal consolidation, pleural effusion, or pneumothorax."
+    )
+    res_norm = _parse_medgemma_output(prose_norm)
+    assert res_norm["finding_polarity"] == "negative"
+    assert res_norm["key_pathology"] == "Normal"
