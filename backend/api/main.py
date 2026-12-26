@@ -169,14 +169,15 @@ def get_study_asset(
 ) -> Response:
     try:
         study = _store.get_study(case_id, study_id)
+        cache_hdr = {"Cache-Control": "public, max-age=3600"}
         if study.modality == "CT":
             idx = study.default_slice if slice_index is None else slice_index
             out_path, _meta = _store.render_ct_slice_to_file(case_id, study_id, slice_index=idx, window=window)
-            return FileResponse(out_path, media_type="image/png")
+            return FileResponse(out_path, media_type="image/png", headers=cache_hdr)
         img_path = _store.resolve_study_path(case_id, study_id)
         if img_path is None:
             raise HTTPException(status_code=404, detail="Study has no visual asset")
-        return FileResponse(img_path, media_type="image/png")
+        return FileResponse(img_path, media_type="image/png", headers=cache_hdr)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:

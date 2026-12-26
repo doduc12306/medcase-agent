@@ -2,7 +2,7 @@
 import {
   $, APP, apiJson, esc, fmtStatus, getCase, getDetail, getRun, renderMd, statusPill, toast,
 } from './state.js';
-import { renderFilmStage } from './viewer.js';
+import { prefetchEvidenceImages, renderFilmStage } from './viewer.js';
 import { buildMedicalRecordHTML, getRecordSections } from './record.js';
 
 export function toggleFull(on = !document.body.classList.contains('fs')) {
@@ -237,6 +237,7 @@ export function startLiveAnalysis(onDone) {
       APP.activeES = null;
       APP.running = false;
       APP.runs[cid] = d.payload;
+      prefetchEvidenceImages(d.payload);
       if (d.payload.evidence?.length) {
         APP.activeEvId = d.payload.evidence[0].evidence_id;
         const ctEv = d.payload.evidence.find(x => x.modality === 'CT');

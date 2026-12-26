@@ -1,6 +1,33 @@
 /* Minimal PACS film stage, CT windowing/slice controls, longitudinal Compare Prior, and Canvas overlay engine */
 import { $, APP, esc, getCase, getRun } from './state.js';
 
+const IMG_CACHE = new Map();
+
+function loadCachedImage(url) {
+  const hit = IMG_CACHE.get(url);
+  if (hit && hit.complete && hit.naturalWidth > 0) return Promise.resolve(hit);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { IMG_CACHE.set(url, img); resolve(img); };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+export function prefetchEvidenceImages(run) {
+  if (!run || !run.evidence) return;
+  for (const ev of run.evidence) {
+    if (ev.asset_url) {
+      const u = ev.modality === 'CT'
+        ? `/api/assets/${run.case_id}/${ev.study_id}?slice_index=${ev.slice_index ?? 8}&window=${ev.ct_window || 'lung'}`
+        : ev.asset_url;
+      loadCachedImage(u).catch(() => {});
+    }
+    if (ev.heatmap_url) loadCachedImage(ev.heatmap_url).catch(() => {});
+  }
+}
+
 export function renderFilmStage(c, run) {
   const stageEl = $('stage');
   const viewEl = $('view');
@@ -119,32 +146,46 @@ export function drawActiveEvidence(c, ev) {
     url = `/api/assets/${c.case_id}/${ev.study_id}?slice_index=${APP.ctSlice}&window=${APP.ctWindow}`;
   }
 
+  const finishDraw = img => {
+    if (token !== APP.renderSeq) return;
+    APP.currentImg = img;
+    emptyEl.style.display = 'none';
+    cv.style.display = 'block';
+    if (APP.heat && ev.heatmap_url) {
+      loadCachedImage(ev.heatmap_url).then(hm => {
+        if (token !== APP.renderSeq) return;
+        APP.currentHeatmap = hm;
+        paintCanvas(c, ev);
+      }).catch(() => {
+        if (token !== APP.renderSeq) return;
+        APP.currentHeatmap = null;
+        paintCanvas(c, ev);
+      });
+    } else {
+      APP.currentHeatmap = null;
+      paintCanvas(c, ev);
+    }
+  };
+
+  // Instant 0ms paint when image is already in browser memory (no flicker when toggling ROI / tools / switching films)
+  const cached = IMG_CACHE.get(url);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    finishDraw(cached);
+    return;
+  }
+
   cv.style.display = 'none';
   emptyEl.style.display = 'block';
   emptyEl.textContent = `Loading ${ev.evidence_id}…`;
   APP.currentImg = null;
   APP.currentHeatmap = null;
 
-  const img = new Image();
-  img.onload = () => {
-    if (token !== APP.renderSeq) return;
-    APP.currentImg = img;
-    emptyEl.style.display = 'none';
-    cv.style.display = 'block';
-    if (APP.heat && ev.heatmap_url) {
-      const hm = new Image();
-      hm.onload = () => { if (token !== APP.renderSeq) return; APP.currentHeatmap = hm; paintCanvas(c, ev); };
-      hm.onerror = () => paintCanvas(c, ev);
-      hm.src = ev.heatmap_url + '?t=' + Date.now();
-    } else {
-      paintCanvas(c, ev);
-    }
-  };
-  img.onerror = () => {
-    if (token !== APP.renderSeq) return;
-    emptyEl.textContent = `Unable to load image for ${ev.evidence_id}.`;
-  };
-  img.src = url;
+  loadCachedImage(url)
+    .then(finishDraw)
+    .catch(() => {
+      if (token !== APP.renderSeq) return;
+      emptyEl.textContent = `Unable to load image for ${ev.evidence_id}.`;
+    });
 }
 
 export function paintCanvas(c, ev, tempAnn = null) {

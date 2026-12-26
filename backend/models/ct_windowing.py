@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import lru_cache
 import io
 from pathlib import Path
 from typing import Tuple
@@ -29,17 +30,22 @@ def apply_hu_window(hu_slice: np.ndarray, window: CTWindowPreset = "lung") -> np
     return (normalized * 255.0).astype(np.uint8)
 
 
+@lru_cache(maxsize=8)
+def _load_npy_cached(path_str: str, mtime_ns: int) -> np.ndarray:
+    arr = np.load(path_str)
+    if arr.ndim == 2:
+        return arr[None, ...]
+    return arr
+
+
 def load_ct_volume(path: Path) -> np.ndarray:
     """
     Load a 3D CT volume in Hounsfield Units with shape (num_slices, H, W).
-    Supports .npy (fast native array), .nii/.nii.gz (nibabel), and DICOM files/dirs (pydicom/SimpleITK).
+    Supports .npy (fast cached array), .nii/.nii.gz (nibabel), and DICOM files/dirs (pydicom/SimpleITK).
     """
     suffixes = "".join(path.suffixes).lower()
     if suffixes.endswith(".npy"):
-        arr = np.load(path)
-        if arr.ndim == 2:
-            return arr[None, ...]
-        return arr
+        return _load_npy_cached(str(path.resolve()), path.stat().st_mtime_ns)
 
     if suffixes.endswith(".nii") or suffixes.endswith(".nii.gz"):
         import nibabel as nib
