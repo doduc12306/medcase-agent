@@ -123,7 +123,7 @@ def verify_case_evidence(
                 missing.append("Chest CT")
         if "PATHOLOGY" not in fetched_modalities and any(s.modality == "PATHOLOGY" for s in available_unfetched):
             ct_pos = any(e.modality == "CT" and e.finding_polarity == "positive" for e in evidence)
-            if ct_pos or pa_mentions_nodule:
+            if ct_pos or pa_mentions_nodule or "hemoptysis" in case.patient.chief_complaint.lower():
                 missing.append("Pathology")
         if "LAB" not in fetched_modalities and any(s.modality == "LAB" for s in available_unfetched):
             lateral_or_ct_neg = any(

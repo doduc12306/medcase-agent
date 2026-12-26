@@ -223,27 +223,43 @@ def planner_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
     missing = state["verification"].missing_modalities if state.get("verification") else []
     actions, guideline_query, rationale = _select_next_actions_policy(case, fetched_ids, evidence, missing)
 
-    # Optionally consult live Orchestrator LLM in colab/local-gpu/hybrid mode (validated against available IDs)
-    unfetched_ids = {s.study_id for s in case.studies if s.study_id not in fetched_ids}
-    if get_settings().use_remote_llm and unfetched_ids:
+    # Optionally consult live Orchestrator LLM in colab/local-gpu/hybrid mode
+    # Guardrail: LLM may select/prioritize only among clinically eligible thoracic studies
+    # (never opening unrelated distractors like ECG/US/extremity XR) and preserves CT window plans.
+    eligible_ids = {
+        s.study_id
+        for s in case.studies
+        if s.study_id not in fetched_ids
+        and s.modality in {"CXR", "PRIOR_CXR", "CT", "PATHOLOGY", "LAB"}
+        and not any(k in (s.view + " " + s.description).lower() for k in ("foot", "ankle", "knee", "wrist", "hand", "orthopedic"))
+    }
+    if get_settings().use_remote_llm and eligible_ids and actions:
         llm_prompt = json.dumps(
             {
                 "patient": case.patient.model_dump(),
-                "available_unfetched_studies": [s for s in study_index if s["study_id"] in unfetched_ids],
+                "available_unfetched_studies": [s for s in study_index if s["study_id"] in eligible_ids],
                 "current_evidence": [
                     {"id": e.evidence_id, "modality": e.modality, "finding": e.finding_summary, "polarity": e.finding_polarity}
                     for e in evidence
                 ],
                 "verifier_missing": missing,
+                "policy_suggested_ids": [a["study_id"] for a in actions],
             },
             indent=2,
         )
         llm_plan = _call_orchestrator_llm(PLANNER_SYSTEM_PROMPT, llm_prompt)
         if llm_plan and isinstance(llm_plan.get("study_ids"), list):
-            valid_ids = [sid for sid in llm_plan["study_ids"] if sid in unfetched_ids][:2]
+            valid_ids = [sid for sid in llm_plan["study_ids"] if sid in eligible_ids][:2]
             if valid_ids:
                 by_id = {s.study_id: s for s in case.studies}
-                actions = [{"study_id": sid, "modality": by_id[sid].modality} for sid in valid_ids]
+                policy_windows = {a["study_id"]: a.get("windows") for a in actions if a.get("windows")}
+                merged: list[dict[str, Any]] = []
+                for sid in valid_ids:
+                    item: dict[str, Any] = {"study_id": sid, "modality": by_id[sid].modality}
+                    if sid in policy_windows:
+                        item["windows"] = policy_windows[sid]
+                    merged.append(item)
+                actions = merged
                 rationale = str(llm_plan.get("rationale") or rationale)
                 if llm_plan.get("query_guideline"):
                     guideline_query = str(llm_plan["query_guideline"])
@@ -483,7 +499,10 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 case_id=case.case_id,
                 study_id=study_id,
                 modality="CT",
-                clinical_question=f"Verify {primary_hypothesis or case.patient.chief_complaint} on windowed chest CT slice and localize focal lesion ROI.",
+                clinical_question=(
+                    f"Independently assess this windowed axial chest CT slice to confirm or rule out "
+                    f"preliminary suspicion ({primary_hypothesis or case.patient.chief_complaint})."
+                ),
                 image_path=ct_fetch["image_path"],
             )
             dt = (time.perf_counter() - t0) * 1000.0

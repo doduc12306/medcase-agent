@@ -156,7 +156,13 @@ class MedGemmaVLM:
             "nodule/mass, atelectasis, edema), and pleura (effusion, pneumothorax). Set finding_polarity to \"positive\" "
             "if ANY clinically relevant cardiopulmonary abnormality is present, and \"negative\" only if lungs and heart appear normal.\n"
             if modality.upper() in {"CXR", "PRIOR_CXR"}
-            else ""
+            else (
+                "Evaluate the lung parenchyma objectively without confirmation bias. Set finding_polarity to \"positive\" "
+                "ONLY if a clear focal solid nodule, mass, consolidation, or effusion is visible; if lung parenchyma is clear "
+                "and unremarkable, set finding_polarity to \"negative\" and roi_box to null.\n"
+                if modality.upper() == "CT"
+                else ""
+            )
         )
         prompt = (
             f"You are a board-certified thoracic specialist analyzing a {modality} medical image.\n"
