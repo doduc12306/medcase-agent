@@ -91,17 +91,17 @@ Toàn bộ ảnh chẩn đoán lấy từ các bộ dữ liệu y khoa công kha
   - **20 ca NIH Open-i thật nguyên bản:** 10 ca bệnh lý (chia đều 4 nhóm: mờ phổi/viêm phổi, nốt/khối, tràn dịch/xẹp phổi, tim to) và 10 ca bình thường.
   - **10 ca kiểm thử xung đột có kiểm soát:** Ghép phim PA dương tính thật với phim Lateral bình thường thật, CT ngực bình thường thật và chỉ số WBC/CRP bình thường.
 - **Ba cấu hình so sánh:**
-  1. `Single-view PA`: Chỉ dùng 1 phim X-quang thẳng.
-  2. `All-at-once VLM`: Nạp toàn bộ hồ sơ ngay từ đầu (0% tiết kiệm token), không dùng bộ kiểm chứng 2 tầng.
-  3. `On-demand agent (+ 2-tier verifier)`: Hệ thống chọn lọc theo nhu cầu kết hợp kiểm chứng 2 tầng.
+  1. `Single-view baseline`: Chỉ dùng 1 phim X-quang thẳng PA.
+  2. `Full-context baseline`: Nạp toàn bộ hồ sơ ngay từ đầu (0% tiết kiệm token), không dùng bộ kiểm chứng chéo 2 tầng.
+  3. `Selective agent (ours)`: Hệ thống truy xuất chọn lọc kết hợp kiểm chứng chéo 2 tầng.
 
 ### Kết quả đo thật trên Colab Pro GPU L4 (`seed=42`, full `bfloat16`, đỉnh VRAM `11.5 GB`)
 
-| Cấu hình | Độ chính xác 30 ca (%) | Độ chính xác 20 ca Open-i thật (%) | Độ đầy đủ truy xuất (%) | Tỷ lệ phát hiện xung đột (%) | Số phim mở trung bình | Token TB / ca | Tiết kiệm token (%) |
+| Cấu hình | Độ chính xác 30 ca (%) | Độ chính xác 20 ca Open-i thật (%) | Độ đầy đủ truy xuất (%) | Phát hiện xung đột (toàn bộ / PA dương tính) | Số phim mở trung bình | Token TB / ca | Tiết kiệm token (%) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Single-view PA | 46.7% | 70.0% | 41.7% | 0.0% | 1.00 | 1,304 | 78.4% |
-| All-at-once VLM | 50.0% | 75.0% | 100.0% | 0.0% | 5.33 | 6,279 | 0.0% |
-| **On-demand agent (+ 2-tier verifier)** | **66.7%** | **75.0%** | **91.7%** | **50.0%*** | **2.33** | **2,888** | **53.1%** |
+| Single-view baseline | 46.7% | 70.0% | 41.7% | 0.0% / 0.0% | 1.00 | 1,304 | 78.4% |
+| Full-context baseline | 50.0% | 75.0% | 100.0% | 0.0% / 0.0% | 5.33 | 6,279 | 0.0% |
+| **Selective agent (ours)** | **66.7%** | **75.0%** | **91.7%** | **50.0% / 100.0%** | **2.33** | **2,888** | **53.1%** |
 
 - **Các điểm nổi bật có thể trích thẳng lên slide Evaluation:**
   - Vượt **+20.0 điểm phần trăm** độ chính xác so với đọc đơn góc PA (`66.7%` vs `46.7%`) và **+16.7 điểm phần trăm** so với nạp toàn bộ hồ sơ (`66.7%` vs `50.0%`).

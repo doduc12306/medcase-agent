@@ -626,14 +626,24 @@ def evaluate_case_real(case_id: str, store: CaseStore) -> list[dict[str, Any]]:
 
 
 def generate_charts(rows: list[dict[str, Any]], out_dir: Path) -> dict[str, dict[str, float]]:
-    """Generate 3 clean, minimalist sentence-case matplotlib charts from CSV metrics."""
+    """Generate 3 clean, minimalist sentence-case publication charts from CSV metrics."""
     configs = ["single_view_pa", "all_at_once", "agent_on_demand"]
-    labels = ["Single-view PA", "All-at-once VLM", "On-demand agent\n(+ 2-tier verifier)"]
+    labels = ["Single-view\nbaseline", "Full-context\nbaseline", "Selective agent\n(ours)"]
     summary: dict[str, dict[str, float]] = {}
+
+    # Identify controlled conflict cases where frontal PA screening actually raised a positive suspicion
+    pa_pos_conflict_ids = {
+        r["case_id"]
+        for r in rows
+        if r["config"] == "single_view_pa"
+        and int(r["is_conflict_case"]) == 1
+        and str(r.get("predicted_polarity", "")).lower() == "positive"
+    }
 
     for cfg in configs:
         sub = [r for r in rows if r["config"] == cfg]
         conflicts = [r for r in sub if int(r["is_conflict_case"]) == 1]
+        pa_pos_conflicts = [r for r in conflicts if r["case_id"] in pa_pos_conflict_ids]
         real_only = [r for r in sub if int(r["is_conflict_case"]) == 0]
         summary[cfg] = {
             "n_cases": len(sub),
@@ -645,6 +655,10 @@ def generate_charts(rows: list[dict[str, Any]], out_dir: Path) -> dict[str, dict
             "conflict_recall_pct": round(
                 float(np.mean([float(r["conflict_detected"]) for r in conflicts])) * 100.0 if conflicts else 0.0, 1
             ),
+            "pa_triggered_conflict_recall_pct": round(
+                float(np.mean([float(r["conflict_detected"]) for r in pa_pos_conflicts])) * 100.0 if pa_pos_conflicts else 0.0, 1
+            ),
+            "n_pa_triggered_conflicts": len(pa_pos_conflicts),
             "avg_studies_fetched": round(float(np.mean([float(r["studies_fetched"]) for r in sub])), 2),
             "avg_tokens": round(float(np.mean([float(r["estimated_tokens"]) for r in sub])), 1),
             "avg_token_savings_pct": round(float(np.mean([float(r["token_savings_pct"]) for r in sub])), 1),
@@ -668,50 +682,66 @@ def generate_charts(rows: list[dict[str, Any]], out_dir: Path) -> dict[str, dict
             ax.text(bar.get_x() + bar.get_width() / 2, h + 1.8, f"{h:.1f}%", ha="center", va="bottom", fontsize=9)
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
-    ax.set_ylim(0, 116)
+    ax.set_ylim(0, 118)
     ax.set_ylabel("Percentage (%)")
     ax.set_title("Diagnostic accuracy and retrieval completeness")
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, loc="upper left")
     ax.grid(axis="y", linestyle="--", alpha=0.35)
     fig.tight_layout()
-    fig.savefig(out_dir / "accuracy_and_retrieval.png", dpi=200)
+    fig.savefig(out_dir / "accuracy_and_retrieval.png", dpi=220)
     plt.close(fig)
 
-    # Chart 2: Cross-modal conflict detection recall
-    fig, ax = plt.subplots(figsize=(7.0, 4.1))
-    conf_vals = [summary[c]["conflict_recall_pct"] for c in configs]
-    bars = ax.bar(labels, conf_vals, color=["#94a3b8", "#64748b", "#b42318"], width=0.5)
-    for bar, val in zip(bars, conf_vals):
-        ax.text(bar.get_x() + bar.get_width() / 2, val + 2.2, f"{val:.1f}%", ha="center", va="bottom", fontweight="bold")
-    ax.set_ylim(0, 116)
+    # Chart 2: Cross-modal conflict detection recall (overall vs. PA-triggered)
+    fig, ax = plt.subplots(figsize=(7.4, 4.2))
+    conf_all = [summary[c]["conflict_recall_pct"] for c in configs]
+    n_pa_conf = int(summary["agent_on_demand"]["n_pa_triggered_conflicts"])
+    if n_pa_conf > 0:
+        conf_pa = [summary[c]["pa_triggered_conflict_recall_pct"] for c in configs]
+        b1 = ax.bar(x - w / 2, conf_all, w, label="All conflict cases (%)", color="#94a3b8")
+        b2 = ax.bar(x + w / 2, conf_pa, w, label=f"PA-positive conflicts (n={n_pa_conf}) (%)", color="#b42318")
+        for bars in (b1, b2):
+            for bar in bars:
+                h = bar.get_height()
+                ax.text(bar.get_x() + bar.get_width() / 2, h + 1.8, f"{h:.1f}%", ha="center", va="bottom", fontsize=9)
+        ax.legend(frameon=False, loc="upper left")
+    else:
+        bars = ax.bar(x, conf_all, color=["#94a3b8", "#64748b", "#b42318"], width=0.46)
+        for bar, val in zip(bars, conf_all):
+            ax.text(bar.get_x() + bar.get_width() / 2, val + 2.0, f"{val:.1f}%", ha="center", va="bottom", fontsize=9.5)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylim(0, 118)
     ax.set_ylabel("Conflict recall (%)")
     ax.set_title("Cross-modal conflict detection recall")
     ax.grid(axis="y", linestyle="--", alpha=0.35)
     fig.tight_layout()
-    fig.savefig(out_dir / "conflict_detection.png", dpi=200)
+    fig.savefig(out_dir / "conflict_detection.png", dpi=220)
     plt.close(fig)
 
     # Chart 3: Token usage and studies opened
     fig, ax1 = plt.subplots(figsize=(7.6, 4.3))
     tok_vals = [summary[c]["avg_tokens"] for c in configs]
     st_vals = [summary[c]["avg_studies_fetched"] for c in configs]
-    bars = ax1.bar(x, tok_vals, width=0.46, color=["#94a3b8", "#475569", "#0f7a5a"])
+    bars = ax1.bar(x, tok_vals, width=0.46, color=["#94a3b8", "#475569", "#0f7a5a"], label="Estimated tokens")
     for bar, val in zip(bars, tok_vals):
-        ax1.text(bar.get_x() + bar.get_width() / 2, val + 120, f"{int(val)}", ha="center", va="bottom", fontsize=9.5)
+        ax1.text(bar.get_x() + bar.get_width() / 2, val + 130, f"{int(round(val)):,}", ha="center", va="bottom", fontsize=9.5)
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels)
     ax1.set_ylabel("Estimated tokens per case")
-    ax1.set_ylim(0, max(tok_vals) * 1.22)
+    ax1.set_ylim(0, max(tok_vals) * 1.24)
     ax1.grid(axis="y", linestyle="--", alpha=0.35)
 
     ax2 = ax1.twinx()
     ax2.spines["top"].set_visible(False)
-    ax2.plot(x, st_vals, color="#102A43", marker="o", linewidth=2, label="Average studies opened")
+    line = ax2.plot(x, st_vals, color="#102A43", marker="o", linewidth=2, label="Studies opened")
     ax2.set_ylabel("Average studies opened")
-    ax2.set_ylim(0, max(st_vals) * 1.35 + 1)
+    ax2.set_ylim(0, max(st_vals) * 1.38 + 0.8)
+    h1, l1 = ax1.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax1.legend(h1 + h2, l1 + l2, frameon=False, loc="upper left")
     ax1.set_title("Token usage and studies opened per case")
     fig.tight_layout()
-    fig.savefig(out_dir / "efficiency_savings.png", dpi=200)
+    fig.savefig(out_dir / "efficiency_savings.png", dpi=220)
     plt.close(fig)
 
     return summary
