@@ -89,6 +89,7 @@ def _clean_summary_text(text: str, max_len: int = 340) -> str:
     cleaned = re.sub(r"```(?:json)?|```", "", cleaned)
     cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
     cleaned = re.sub(r"(?m)^\s*[\*\-]\s+", "", cleaned)
+    cleaned = re.sub(r"(?i)^\s*(?:image\s+analysis|radiology\s+report|chest\s+x-?ray\s+analysis)\s*:\s*", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if not cleaned:
         cleaned = re.sub(r"\s+", " ", _strip_thinking_tokens(text)).strip()

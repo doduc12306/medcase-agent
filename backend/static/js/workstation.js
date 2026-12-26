@@ -164,12 +164,21 @@ export function renderRightPanel(c, run) {
       const sc = (v.cross_modal_scores || []).find(s => s.evidence_id === ev.evidence_id);
       const st = reviews[ev.evidence_id];
       const barW = sc ? Math.min(100, Math.max(12, Math.abs(sc.relative_margin) * 500 + 25)) : Math.round(ev.confidence * 100);
-      const isNeg = sc ? !sc.supports_hypothesis : ev.finding_polarity === 'negative';
+      const isNeg = sc ? (sc.relative_margin <= -0.015) : ev.finding_polarity === 'negative';
+      const scText = sc
+        ? (ev.modality === 'PRIOR_CXR' && sc.relative_margin <= 0.015
+            ? 'Normal baseline'
+            : sc.supports_hypothesis
+              ? 'Supports finding'
+              : sc.relative_margin > -0.015
+                ? 'Borderline / weak'
+                : 'Normal / refutes') + ` (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(3)})`
+        : esc(ev.view);
       html += `<div class="si ${st === 'rejected' ? 'rj' : ''}">
         <div>
           <button type="button" class="ec ${!APP.comparePrior && APP.activeEvId === ev.evidence_id ? 'sel' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id}</button>
           <b>${esc(ev.modality)}</b> · ${esc(ev.key_pathology)}${st === 'confirmed' ? ' ✓' : ''}
-          <div class="sm mu" style="margin-top:2px">${sc ? `${sc.supports_hypothesis ? 'Supports finding' : 'Normal / refutes'} (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(3)})` : esc(ev.view)}</div>
+          <div class="sm mu" style="margin-top:2px">${scText}</div>
         </div>
         <div class="mb ${isNeg ? 'neg' : ''}" title="Confidence ${Math.round(ev.confidence * 100)}%"><i style="width:${barW}%"></i></div>
         <div>
