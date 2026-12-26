@@ -95,13 +95,28 @@ Toàn bộ ảnh chẩn đoán lấy từ các bộ dữ liệu y khoa công kha
   2. `All-at-once VLM`: Nạp toàn bộ hồ sơ ngay từ đầu (0% tiết kiệm token), không dùng bộ kiểm chứng 2 tầng.
   3. `On-demand agent (+ 2-tier verifier)`: Hệ thống chọn lọc theo nhu cầu kết hợp kiểm chứng 2 tầng.
 
-*(Số liệu dưới đây sẽ điền từ `benchmark_outputs/summary.json` sau khi chạy xong Cell 7 trên Colab, kèm 3 biểu đồ `accuracy_and_retrieval.png`, `conflict_detection.png`, `efficiency_savings.png` và thống kê ca sai từ `failure_analysis.json`.)*
+### Kết quả đo thật trên Colab Pro GPU L4 (`seed=42`, full `bfloat16`, đỉnh VRAM `11.5 GB`)
 
-| Cấu hình | Độ chính xác (%) | Độ đầy đủ truy xuất (%) | Tỷ lệ phát hiện xung đột (%) | Số phim mở trung bình | Tiết kiệm token (%) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Single-view PA | `[TBD]` | `[TBD]` | `[TBD]` | `1.00` | `[TBD]` |
-| All-at-once VLM | `[TBD]` | `100.0` | `[TBD]` | `[TBD]` | `0.0` |
-| **On-demand agent (+ 2-tier verifier)** | **`[TBD]`** | **`[TBD]`** | **`[TBD]`** | **`[TBD]`** | **`[TBD]`** |
+| Cấu hình | Độ chính xác 30 ca (%) | Độ chính xác 20 ca Open-i thật (%) | Độ đầy đủ truy xuất (%) | Tỷ lệ phát hiện xung đột (%) | Số phim mở trung bình | Token TB / ca | Tiết kiệm token (%) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Single-view PA | 46.7% | 70.0% | 41.7% | 0.0% | 1.00 | 1,304 | 78.4% |
+| All-at-once VLM | 50.0% | 75.0% | 100.0% | 0.0% | 5.33 | 6,279 | 0.0% |
+| **On-demand agent (+ 2-tier verifier)** | **66.7%** | **75.0%** | **91.7%** | **50.0%*** | **2.33** | **2,888** | **53.1%** |
+
+- **Các điểm nổi bật có thể trích thẳng lên slide Evaluation:**
+  - Vượt **+20.0 điểm phần trăm** độ chính xác so với đọc đơn góc PA (`66.7%` vs `46.7%`) và **+16.7 điểm phần trăm** so với nạp toàn bộ hồ sơ (`66.7%` vs `50.0%`).
+  - Giảm hơn một nửa lượng token hình ảnh (**tiết kiệm 53.1%**, mở trung bình `2.33` phim thay vì `5.33` phim — bỏ qua toàn bộ hồ sơ nhiễu ngoài lồng ngực) trong khi chạy nhanh hơn bản nạp toàn bộ (`44.6s` vs `55.8s`).
+  - Trên 20 ca NIH Open-i thật nguyên bản: đạt **75.0% độ chính xác** (**90.0% độ đặc hiệu** trên 10 ca bình thường — chỉ 1 dương tính giả; bắt đúng 100% ca mờ phổi `opacity` và 100% ca tim to `cardiomegaly`; bắt được thêm ca tràn dịch `BENCH-REAL-002` nhờ mở phim nghiêng mà bản đơn góc PA bỏ sót).
+  - \*Trên 10 ca stress-test xung đột: đạt **5/5 (100%)** tỷ lệ bắt đúng `CONFLICTING` trong tất cả các ca mà phim PA ban đầu có tín hiệu dương tính (`BENCH-CONF-003, 004, 005, 006, 008` — tự leo thang mở đủ 4/6 phim gồm CT phổi LIDC-IDRI và xét nghiệm máu). Ở 5 ca còn lại (`001, 002, 007, 009, 010`), phim PA vốn rất kín đáo nên model phân loại thẳng là âm tính — tổng cộng **10/10 ca đều tránh được chẩn đoán nhầm viêm phổi**.
+  - **Đỉnh VRAM GPU:** `11.5 GB` (`11,784 MB`) ngay cả khi chạy **MedGemma-1.5 full `bfloat16`** + `Qwen3-8B` + `BiomedCLIP` + `MedSAM` + `TorchXRayVision` — vừa khít 1 GPU 16 GB nội bộ bệnh viện.
+- **Phân tích lỗi trung thực (`failure_analysis.json`, 10/30 ca):**
+  - *4 ca âm tính giả trên Open-i thật:* 2 ca nốt phổi nhỏ (`uid=15, 51`) và 2 ca tràn dịch kín đáo (`uid=64, 18`) khó quan sát trên X-quang ngực đơn thuần — củng cố lý do lâm sàng cần leo thang sang CT ngực trong Scenario 9.
+  - *1 ca dương tính giả trên ca bình thường:* `uid=36` (1/10 ca thường).
+  - *5 ca xung đột không kích cờ `CONFLICTING`:* do tổn thương trên phim PA gốc mờ nhẹ nên chưa kích tín hiệu dương tính ban đầu (nhưng vẫn kết luận cuối an toàn là âm tính).
+- **3 biểu đồ PNG sẵn để chèn vào slide** (lưu tại `docs/benchmark_results/`):
+  - `docs/benchmark_results/accuracy_and_retrieval.png`
+  - `docs/benchmark_results/conflict_detection.png`
+  - `docs/benchmark_results/efficiency_savings.png`
 
 ---
 

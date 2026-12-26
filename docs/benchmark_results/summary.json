@@ -1,0 +1,38 @@
+{
+  "single_view_pa": {
+    "n_cases": 30,
+    "diagnostic_accuracy_pct": 46.7,
+    "real_cohort_accuracy_pct": 70.0,
+    "retrieval_completeness_pct": 41.7,
+    "conflict_recall_pct": 0.0,
+    "avg_studies_fetched": 1.0,
+    "avg_tokens": 1304.0,
+    "avg_token_savings_pct": 78.4,
+    "avg_latency_s": 15.61,
+    "max_peak_vram_mb": 11783.9
+  },
+  "all_at_once": {
+    "n_cases": 30,
+    "diagnostic_accuracy_pct": 50.0,
+    "real_cohort_accuracy_pct": 75.0,
+    "retrieval_completeness_pct": 100.0,
+    "conflict_recall_pct": 0.0,
+    "avg_studies_fetched": 5.33,
+    "avg_tokens": 6279.3,
+    "avg_token_savings_pct": 0.0,
+    "avg_latency_s": 55.75,
+    "max_peak_vram_mb": 11783.9
+  },
+  "agent_on_demand": {
+    "n_cases": 30,
+    "diagnostic_accuracy_pct": 66.7,
+    "real_cohort_accuracy_pct": 75.0,
+    "retrieval_completeness_pct": 91.7,
+    "conflict_recall_pct": 50.0,
+    "avg_studies_fetched": 2.33,
+    "avg_tokens": 2887.7,
+    "avg_token_savings_pct": 53.1,
+    "avg_latency_s": 44.6,
+    "max_peak_vram_mb": 11783.9
+  }
+}

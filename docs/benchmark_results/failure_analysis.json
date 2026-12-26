@@ -1,0 +1,95 @@
+{
+  "total_failures": 10,
+  "cases": [
+    {
+      "case_id": "BENCH-REAL-003",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "15",
+      "stratum": "nodule",
+      "expected_polarity": "positive",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-006",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "64",
+      "stratum": "effusion",
+      "expected_polarity": "positive",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-007",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "51",
+      "stratum": "nodule",
+      "expected_polarity": "positive",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-010",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "18",
+      "stratum": "effusion",
+      "expected_polarity": "positive",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-012",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "36",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "predicted_polarity": "positive",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-CONF-001",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "48",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-CONF-002",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "9",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-CONF-007",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "37",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-CONF-009",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "21",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-CONF-010",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "70",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "predicted_polarity": "negative",
+      "predicted_status": "SUPPORTED"
+    }
+  ]
+}

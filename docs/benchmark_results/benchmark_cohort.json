@@ -1,0 +1,263 @@
+{
+  "seed": 42,
+  "inclusion_criteria": "NIH Open-i cases with paired Frontal PA + Lateral radiographs and explicit clinical MeSH category tag (excluding 'other').",
+  "real_ct_source": "TCIA LIDC-IDRI (HU)",
+  "counts": {
+    "unmodified_real_positive": 10,
+    "unmodified_real_negative": 10,
+    "controlled_conflict": 10,
+    "total": 30
+  },
+  "cases": [
+    {
+      "case_id": "BENCH-REAL-001",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "19",
+      "stratum": "cardiomegaly",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-002",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "98",
+      "stratum": "effusion",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-003",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "15",
+      "stratum": "nodule",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-004",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "28",
+      "stratum": "opacity",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-005",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "50",
+      "stratum": "cardiomegaly",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-006",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "64",
+      "stratum": "effusion",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-007",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "51",
+      "stratum": "nodule",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-008",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "101",
+      "stratum": "opacity",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-009",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "2",
+      "stratum": "cardiomegaly",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-010",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "18",
+      "stratum": "effusion",
+      "expected_polarity": "positive",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-011",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "56",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-012",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "36",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-013",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "23",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-014",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "83",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-015",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "69",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-016",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "16",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-017",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "12",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-018",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "30",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-019",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "24",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-REAL-020",
+      "cohort_group": "unmodified_openi",
+      "openi_uid": "38",
+      "stratum": "normal",
+      "expected_polarity": "negative",
+      "expected_status": "SUPPORTED"
+    },
+    {
+      "case_id": "BENCH-CONF-001",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "48",
+      "paired_normal_uid": "22",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-002",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "9",
+      "paired_normal_uid": "80",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-003",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "25",
+      "paired_normal_uid": "89",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-004",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "75",
+      "paired_normal_uid": "66",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-005",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "53",
+      "paired_normal_uid": "42",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-006",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "41",
+      "paired_normal_uid": "86",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-007",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "37",
+      "paired_normal_uid": "3",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-008",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "57",
+      "paired_normal_uid": "34",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-009",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "21",
+      "paired_normal_uid": "52",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    },
+    {
+      "case_id": "BENCH-CONF-010",
+      "cohort_group": "controlled_conflict",
+      "openi_uid": "70",
+      "paired_normal_uid": "6",
+      "stratum": "conflict",
+      "expected_polarity": "negative",
+      "expected_status": "CONFLICTING"
+    }
+  ]
+}
