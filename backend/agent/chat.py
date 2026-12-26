@@ -29,6 +29,38 @@ def _deterministic_grounded_answer(
     ev_list = run_result.evidence
     v = run_result.verification
 
+    if q.startswith("revise the "):
+        cited = [e.evidence_id for e in ev_list]
+        tags = " ".join(f"[{i}]" for i in cited)
+        if "impression" in q:
+            if v.has_conflict_alert:
+                return (
+                    f"Indeterminate frontal chest radiograph shadow refuted by concordant negative follow-up studies ({tags}). "
+                    "No acute pneumonia confirmed; recommend clinical correlation and routine follow-up.",
+                    cited,
+                )
+            return (
+                f"{run_result.report.primary_diagnosis} ({v.status.value.lower()}, consistency {v.consistency_score:.2f}; {tags}). "
+                "Recommend physician correlation and guideline-aligned follow-up.",
+                cited,
+            )
+        if "instruction" in q:
+            if v.has_conflict_alert:
+                return (
+                    "Follow-up imaging and lab tests showed no lung infection. Continue routine care as advised by your doctor "
+                    "and seek prompt attention if fever, chest pain, or shortness of breath develops.",
+                    cited,
+                )
+            return (
+                "Follow your physician's treatment plan, attend your scheduled follow-up visit, "
+                "and go to the Emergency Department urgently if shortness of breath, chest pain, high fever, or hemoptysis worsens.",
+                cited,
+            )
+        return (
+            f"Concise evidence summary ({tags}): {run_result.report.primary_diagnosis}. {v.explanation}",
+            cited,
+        )
+
     if any(k in q for k in ("conflict", "disagree", "mismatch", "flag", "alert", "why", "verdict")):
         if v.has_conflict_alert and v.conflict_pairs:
             cited = list(

@@ -75,3 +75,31 @@ def test_patient_pdf_export_all_languages(tmp_path: Path, lang: str) -> None:
     )
     assert pdf_bytes.startswith(b"%PDF")
     assert len(pdf_bytes) > 1500
+
+
+def test_patient_pdf_escapes_xml_special_chars_and_placeholder_name(tmp_path: Path) -> None:
+    """Ensure <Name>, <0.05, >8mm, and & never crash ReportLab XML Paragraph parsing."""
+    store = CaseStore()
+    safety = SafetyManager(audit_dir=tmp_path)
+    run_res = run_case_agent("CASE-003", use_cache=False)
+    run_res.report.app_name = "<Name>"
+
+    approval = safety.approve_case(
+        case_id="CASE-003",
+        request=ApprovalRequest(
+            doctor_name="Dr. A. Chan & Team",
+            doctor_license_id="HKMC-88412",
+            clinical_override_impression="No pneumonia; CRP <5 mg/L & WBC <10 x10^9/L",
+            patient_instructions_override="Go to ED if SpO2 <94% or Temp >38.5 C",
+            conflict_resolution_note="Procalcitonin <0.05 & clear CT (>99% aerated lung) refute PA shadow.",
+        ),
+        had_conflict_alert=True,
+    )
+    pdf_bytes = generate_patient_summary_pdf(
+        case=store.get_case("CASE-003"),
+        run_result=run_res,
+        approval=approval,
+        language="bilingual",
+    )
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 1500

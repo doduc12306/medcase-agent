@@ -7,6 +7,8 @@ __pycache__/
 .env
 data/openi_samples/
 data/tcia_samples/
+data/real_ct_pathology/
+data/benchmark_cases/
 data/audit_logs/
 data/replay_cache/
 benchmark_outputs/

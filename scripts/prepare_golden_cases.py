@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -204,18 +205,53 @@ def _pick_openi_cases(openi_dir: Path | None) -> dict[str, Path]:
     return picked
 
 
-def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
+def prepare_all(
+    cases_dir: Path,
+    openi_dir: Path | None = None,
+    real_assets_dir: Path | None = None,
+) -> list[str]:
     import shutil
 
     cases_dir.mkdir(parents=True, exist_ok=True)
     picked = _pick_openi_cases(openi_dir)
     using_real_openi = bool(picked)
 
-    provenance_suffix = (
-        "Curated multi-source demonstration case using real NIH Open-i radiographs (PA/Lateral) + HU CT/pathology schema."
-        if using_real_openi
-        else "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for NIH Open-i & TCGA-LUAD swap)."
-    )
+    # Check for real LIDC-IDRI CT (HU) & LC25000 H&E pathology assets
+    if real_assets_dir is None:
+        default_real = PROJECT_ROOT / "data" / "real_ct_pathology"
+        if default_real.exists():
+            real_assets_dir = default_real
+
+    real_ct_nod = (real_assets_dir / "ct_nodule.npy") if real_assets_dir else None
+    real_ct_norm = (real_assets_dir / "ct_normal.npy") if real_assets_dir else None
+    real_patho = (real_assets_dir / "pathology_lung_aca.png") if real_assets_dir else None
+    has_real_ct = bool(real_ct_nod and real_ct_nod.exists() and real_ct_norm and real_ct_norm.exists())
+    has_real_patho = bool(real_patho and real_patho.exists())
+    ct_meta: dict[str, Any] = {}
+    if has_real_ct and real_assets_dir and (real_assets_dir / "ct_meta.json").exists():
+        try:
+            ct_meta = json.loads((real_assets_dir / "ct_meta.json").read_text(encoding="utf-8"))
+        except Exception:
+            ct_meta = {}
+
+    sources_used: list[str] = []
+    if using_real_openi:
+        sources_used.append("NIH Open-i PA/Lateral radiographs")
+    if has_real_ct:
+        sources_used.append("TCIA LIDC-IDRI chest CT (HU)")
+    if has_real_patho:
+        sources_used.append("LC25000 lung adenocarcinoma H&E")
+    if sources_used:
+        provenance_suffix = (
+            "Curated multi-source demonstration case integrating real open-access medical imaging: "
+            + ", ".join(sources_used)
+            + "."
+        )
+    else:
+        provenance_suffix = (
+            "Curated multi-source demonstration case (local synthetic HU/CXR phantoms ready for "
+            "NIH Open-i, TCIA LIDC-IDRI CT & LC25000 H&E swap)."
+        )
 
     # ------------------------------------------------------------------
     # CASE-001: Multi-View (PA + Lateral) + Longitudinal (Prior CXR) -> SUPPORTED
@@ -384,11 +420,20 @@ def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
         shutil.copyfile(nodule_src / "pa.png", c2_dir / "pa.png")
     else:
         _make_cxr_phantom(c2_dir / "pa.png", view="PA", lesion="rul_nodule", seed=21)
-    _make_ct_hu_volume(c2_dir / "ct_volume.npy", has_nodule=True, seed=22)
-    _make_pathology_patch(c2_dir / "pathology.png", seed=23)
+    if has_real_ct and real_ct_nod:
+        shutil.copyfile(real_ct_nod, c2_dir / "ct_volume.npy")
+    else:
+        _make_ct_hu_volume(c2_dir / "ct_volume.npy", has_nodule=True, seed=22)
+    if has_real_patho and real_patho:
+        shutil.copyfile(real_patho, c2_dir / "pathology.png")
+    else:
+        _make_pathology_patch(c2_dir / "pathology.png", seed=23)
     _make_distractor_image(c2_dir / "distractor_ecg.png", "Distractor: Routine ECG")
     _make_distractor_image(c2_dir / "distractor_us.png", "Distractor: Thyroid US")
     _make_distractor_image(c2_dir / "distractor_knee.png", "Distractor: Knee XR")
+
+    c2_default_slice = int(ct_meta.get("nodule_default_slice", 8))
+    c2_nod_bbox = ct_meta.get("nodule_bbox") or {"ymin": 0.37, "xmin": 0.24, "ymax": 0.52, "xmax": 0.39}
 
     case2 = {
         "case_id": "CASE-002",
@@ -437,16 +482,24 @@ def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
                 "description": "Thin-section non-contrast thoracic CT volume (16 key axial slices, raw HU)",
                 "file_path": "ct_volume.npy",
                 "num_slices": 16,
-                "default_slice": 8,
+                "default_slice": c2_default_slice,
                 "default_window": "lung",
                 "clinical_priority": "confirmatory",
                 "structured_data": {
                     "mock_vlm": {
-                        "finding_summary": "18 mm spiculated solid nodule in the right upper lobe on Lung Window without benign calcification; no gross bulky mediastinal lymphadenopathy on Mediastinal Window. Highly suspicious for primary bronchogenic malignancy.",
-                        "key_pathology": "Spiculated right upper lobe solid nodule",
+                        "finding_summary": "Spiculated solid pulmonary nodule confirmed on Lung Window axial chest CT without benign calcification; no gross bulky mediastinal lymphadenopathy on Mediastinal Window. Highly suspicious for primary bronchogenic malignancy.",
+                        "key_pathology": "Spiculated solid pulmonary nodule",
                         "finding_polarity": "positive",
                         "confidence": 0.93,
-                        "proposed_roi": {"ymin": 0.37, "xmin": 0.24, "ymax": 0.52, "xmax": 0.39, "label": "Spiculated CT Nodule", "confidence": 0.93, "source": "vlm_medgemma"},
+                        "proposed_roi": {
+                            "ymin": c2_nod_bbox["ymin"],
+                            "xmin": c2_nod_bbox["xmin"],
+                            "ymax": c2_nod_bbox["ymax"],
+                            "xmax": c2_nod_bbox["xmax"],
+                            "label": "Spiculated CT Nodule",
+                            "confidence": 0.93,
+                            "source": "vlm_medgemma",
+                        },
                     }
                 },
             },
@@ -531,7 +584,10 @@ def prepare_all(cases_dir: Path, openi_dir: Path | None = None) -> list[str]:
         shutil.copyfile(picked["normal_paired"] / "lateral.png", c3_dir / "lateral.png")
     else:
         _make_cxr_phantom(c3_dir / "lateral.png", view="LATERAL", lesion=None, seed=32)
-    _make_ct_hu_volume(c3_dir / "ct_volume.npy", has_nodule=False, seed=33)
+    if has_real_ct and real_ct_norm:
+        shutil.copyfile(real_ct_norm, c3_dir / "ct_volume.npy")
+    else:
+        _make_ct_hu_volume(c3_dir / "ct_volume.npy", has_nodule=False, seed=33)
     _make_distractor_image(c3_dir / "distractor_ecg.png", "Distractor: Normal ECG")
     _make_distractor_image(c3_dir / "distractor_us.png", "Distractor: Renal US")
 
@@ -674,8 +730,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare 3 Golden Cases for MedCase Agent")
     parser.add_argument("--cases-dir", type=Path, default=PROJECT_ROOT / "data" / "cases")
     parser.add_argument("--openi-dir", type=Path, default=None)
+    parser.add_argument("--real-assets-dir", type=Path, default=None)
     args = parser.parse_args()
-    created = prepare_all(args.cases_dir, args.openi_dir)
+    created = prepare_all(args.cases_dir, args.openi_dir, args.real_assets_dir)
     print(f"Prepared {len(created)} golden cases in {args.cases_dir}: {', '.join(created)}")
 
 

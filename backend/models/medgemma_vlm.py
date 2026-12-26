@@ -182,7 +182,7 @@ class MedGemmaVLM:
 
         input_len = inputs["input_ids"].shape[-1]
         with torch.inference_mode():
-            out = model.generate(**inputs, max_new_tokens=160, do_sample=False)
+            out = model.generate(**inputs, max_new_tokens=220, do_sample=False)
         decoded = processor.decode(out[0][input_len:], skip_special_tokens=True).strip()
         vram.record_vram_usage()
 
@@ -191,6 +191,12 @@ class MedGemmaVLM:
         polarity = str(parsed.get("finding_polarity", "indeterminate")).lower()
         if polarity not in {"positive", "negative", "indeterminate"}:
             polarity = "indeterminate"
+        if polarity == "indeterminate" and not parsed:
+            low = summary.lower()
+            if any(k in low for k in ("no acute", "clear lung", "normal", "unremarkable", "no evidence of")):
+                polarity = "negative"
+            elif any(k in low for k in ("consolidation", "pneumonia", "nodule", "mass", "effusion", "cardiomegaly", "adenocarcinoma", "opacity", "atelectasis")):
+                polarity = "positive"
         pathology = str(parsed.get("key_pathology", "Unspecified"))
         confidence = float(parsed.get("confidence", 0.78))
         roi = _validate_normalized_box(parsed.get("roi_box"), label=pathology, confidence=confidence)

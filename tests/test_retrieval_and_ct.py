@@ -33,17 +33,29 @@ def test_ct_windowing_differs_across_presets() -> None:
     assert bone["ct_meta"]["window_level_hu"] == 300.0
 
 
-def test_ct_nodule_blob_fallback_localizes_nodule() -> None:
-    lung = retrieval_server.fetch_ct_slice("CASE-002", "S2_CHEST_CT", slice_index=8, window="lung")
-    roi = detect_ct_nodule_blob_fallback(Path(lung["image_path"]), label="Solid nodule")
+def test_ct_nodule_blob_fallback_localizes_nodule(tmp_path: Path) -> None:
+    from backend.models.ct_windowing import render_ct_slice_png
+    from scripts.prepare_golden_cases import _make_ct_hu_volume
+
+    # Verify fallback detector deterministically on calibrated HU phantom volumes
+    nod_vol = tmp_path / "nodule.npy"
+    norm_vol = tmp_path / "normal.npy"
+    _make_ct_hu_volume(nod_vol, has_nodule=True, seed=101)
+    _make_ct_hu_volume(norm_vol, has_nodule=False, seed=303)
+
+    nod_png = tmp_path / "nodule_lung.png"
+    norm_png = tmp_path / "normal_lung.png"
+    render_ct_slice_png(nod_vol, slice_index=8, window="lung", out_path=nod_png)
+    render_ct_slice_png(norm_vol, slice_index=8, window="lung", out_path=norm_png)
+
+    roi = detect_ct_nodule_blob_fallback(nod_png, label="Solid nodule")
     assert roi is not None
     assert roi.source == "ct_blob_fallback"
     assert 0.0 <= roi.xmin < roi.xmax <= 1.0
     assert 0.0 <= roi.ymin < roi.ymax <= 1.0
     assert len(roi.contour) >= 12
-    # Must NOT hallucinate a nodule on CASE-003's normal lung CT
-    normal_lung = retrieval_server.fetch_ct_slice("CASE-003", "S3_CHEST_CT", slice_index=8, window="lung")
-    assert detect_ct_nodule_blob_fallback(Path(normal_lung["image_path"]), label="Normal") is None
+    # Must NOT hallucinate a nodule on a clean normal lung phantom
+    assert detect_ct_nodule_blob_fallback(norm_png, label="Normal") is None
 
 
 def test_fastmcp_servers_initialized() -> None:

@@ -64,21 +64,26 @@ def _classify_case_tag(problems: str, impression: str, findings: str) -> str:
         return "normal"
     if any(k in prob for k in ("nodule", "mass", "granuloma", "lesion", "neoplasm")):
         return "nodule"
-    if any(k in prob for k in ("pneumonia", "consolidation", "opacity", "infiltrate", "effusion", "atelectasis", "edema")):
+    if any(k in prob for k in ("pneumonia", "consolidation", "opacity", "infiltrate", "edema")):
         return "opacity"
+    if any(k in prob for k in ("effusion", "atelectasis", "pneumothorax")):
+        return "effusion"
+    if any(k in prob for k in ("cardiomegaly", "heart", "aorta", "mediastin")):
+        return "cardiomegaly"
     return "other"
 
 
-def _download_from_hf(out_dir: Path, limit: int) -> int:
+def _download_from_hf(out_dir: Path, limit: int, require_lateral: bool = True) -> int:
     print(f"Downloading paired PA + Lateral Open-i cases via Hugging Face ({HF_DATASET})...")
     saved = 0
     offset = 0
-    batch = 40
-    max_scan = max(200, limit * 5)
+    batch = 50
+    max_scan = max(400, limit * 8)
 
-    # Keep a balanced clinical mix for golden cases + benchmark
-    counts = {"opacity": 0, "nodule": 0, "normal": 0, "other": 0}
-    target_per_tag = max(3, limit // 3)
+    # Keep a balanced clinical mix for golden cases + stratified 30-case benchmark
+    counts = {"opacity": 0, "nodule": 0, "effusion": 0, "cardiomegaly": 0, "normal": 0, "other": 0}
+    max_normal = max(12, limit // 2)
+    max_per_pos = max(4, limit // 4)
 
     with httpx.Client(timeout=30.0, follow_redirects=True, headers={"User-Agent": "medcase-agent/0.1"}) as client:
         while saved < limit and offset < max_scan:
@@ -111,11 +116,15 @@ def _download_from_hf(out_dir: Path, limit: int) -> int:
                 impression = str(row.get("impression") or "")
                 tag = _classify_case_tag(problems, impression, findings)
 
-                # Prefer paired PA + Lateral cases, and ensure we capture nodule/opacity/normal samples
+                # Enforce inclusion criteria: paired PA + Lateral with clear clinical MeSH tag
                 has_lateral = bool(row.get("img_lateral"))
-                if not has_lateral and tag != "nodule":
+                if require_lateral and not has_lateral:
                     continue
-                if counts[tag] >= target_per_tag and saved < limit - 2 and tag == "normal":
+                if tag == "other":
+                    continue
+                if tag == "normal" and counts["normal"] >= max_normal:
+                    continue
+                if tag != "normal" and counts[tag] >= max_per_pos and saved < limit - 4:
                     continue
 
                 try:

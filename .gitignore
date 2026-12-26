@@ -12,6 +12,8 @@ venv/
 # Downloaded large datasets & model caches
 data/openi_samples/
 data/tcia_samples/
+data/real_ct_pathology/
+data/benchmark_cases/
 data/replay_cache/
 data/audit_logs/
 models_cache/

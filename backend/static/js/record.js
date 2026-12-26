@@ -17,6 +17,10 @@ export function getRecordSections(c, run) {
       }).join('\n')
     : 'Run analysis to retrieve grounded evidence.';
 
+  const defaultInstructions = run?.verification?.has_conflict_alert
+    ? 'Initial frontal X-ray shadow was not confirmed on follow-up imaging/labs. Follow physician guidance and seek care if symptoms worsen.'
+    : 'Attend your scheduled follow-up appointment and seek urgent care for worsening shortness of breath, chest pain, high fever, or coughing up blood.';
+
   const base = [
     ['clinical', 'Clinical history & vitals',
       `${p.age}y ${p.sex} (${p.anonymized_id}). Chief complaint: ${p.chief_complaint}.\n${p.history_of_present_illness}\nVitals: ${Object.entries(p.vitals || {}).map(([k, v]) => `${k} ${v}`).join(', ')}.`],
@@ -24,7 +28,7 @@ export function getRecordSections(c, run) {
     ['impression', 'Final impression (editable before sign-off)',
       run ? run.report.primary_diagnosis : 'Pending AI analysis.'],
     ['instructions', 'Patient follow-up instructions (included in patient PDF)',
-      c.ground_truth?.patient_summary_en?.next_steps || 'Attend scheduled follow-up appointment and seek urgent care for worsening dyspnea, chest pain, high fever, or hemoptysis.'],
+      defaultInstructions],
   ];
   return base.map(([k, title, ai]) => ({ k, title, ai, text: ovr[k] ? ovr[k].text : ai, by: ovr[k]?.by || null }));
 }
@@ -38,7 +42,7 @@ export function buildMedicalRecordHTML(c, run) {
   const props = APP.proposals[c.case_id] || {};
   const isApproved = Boolean(appr?.approved);
   const needsResign = isApproved && Boolean(APP.dirtyAfterSign[c.case_id]);
-  const pdfReady = isApproved && !needsResign;
+  const pdfReady = isApproved && !needsResign && Boolean(run);
 
   return `
     <div class="rbar noprint">

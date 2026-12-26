@@ -116,7 +116,11 @@ class CXRAnalyzer:
 
         try:
             preds = model(tensor)[0]
-            probs = {name: round(float(preds[i].item()), 4) for i, name in enumerate(model.pathologies) if name}
+            probs = {
+                name: round(float(preds[i].item()), 4)
+                for i, name in enumerate(model.pathologies)
+                if name and name != "Support Devices"
+            }
             top_name = max(probs, key=probs.get)
             top_idx = list(model.pathologies).index(top_name)
             model.zero_grad()
@@ -136,7 +140,7 @@ class CXRAnalyzer:
         mask = cam >= 0.62
         roi: ROIBox | None = None
         top_score = probs[top_name]
-        if top_score >= 0.45 and np.any(mask):
+        if top_score >= 0.52 and np.any(mask):
             ys, xs = np.where(mask)
             ch, cw = cam.shape
             roi = ROIBox(
@@ -154,7 +158,7 @@ class CXRAnalyzer:
             heatmap_out_path.write_bytes(_generate_gaussian_heatmap_png(width, height, roi))
 
         sorted_top = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)[:5]
-        polarity = "positive" if top_score >= 0.50 else "negative"
+        polarity = "positive" if top_score >= 0.58 else "negative"
         return {
             "top_findings": dict(sorted_top),
             "primary_pathology": top_name if polarity == "positive" else "No acute cardiopulmonary abnormality",

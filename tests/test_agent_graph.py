@@ -46,3 +46,22 @@ def test_replay_cache_roundtrip() -> None:
     assert cached.telemetry.from_replay_cache is True
     assert cached.case_id == live.case_id
     assert cached.verification.status == live.verification.status
+
+
+def test_reporter_has_zero_ground_truth_leakage(monkeypatch) -> None:
+    """Clearing case.ground_truth must not alter diagnostic synthesis."""
+    from backend.services.case_store import CaseStore
+
+    orig_get_case = CaseStore.get_case
+
+    def _stripped_case(self, case_id: str):
+        c = orig_get_case(self, case_id)
+        return c.model_copy(update={"ground_truth": {}})
+
+    monkeypatch.setattr(CaseStore, "get_case", _stripped_case)
+    res_1 = run_case_agent("CASE-001", use_cache=False)
+    res_2 = run_case_agent("CASE-002", use_cache=False)
+    assert res_1.verification.status == VerificationStatus.SUPPORTED
+    assert len(res_1.report.primary_diagnosis) > 10
+    assert res_2.verification.status == VerificationStatus.SUPPORTED
+    assert "adenocarcinoma" in res_2.report.primary_diagnosis.lower() or "carcinoma" in res_2.report.primary_diagnosis.lower()

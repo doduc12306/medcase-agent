@@ -644,6 +644,77 @@ def _route_after_verifier(state: CaseDiagnosisState) -> str:
     return "reporter"
 
 
+def _synthesize_impression_from_evidence(
+    evidence: list[EvidenceItem],
+    verification: Any,
+) -> tuple[str, list[str]]:
+    """
+    Synthesize primary diagnosis and differential diagnoses strictly from retrieved evidence
+    ranked by clinical authority (PATHOLOGY > CT > CXR_LATERAL > LAB > CXR_PA).
+    Never reads case.ground_truth to guarantee zero data leakage.
+    """
+    authority_rank = {"PATHOLOGY": 5, "CT": 4, "CXR_LATERAL": 3, "LAB": 2, "CXR_PA": 1}
+
+    def _rank(ev: EvidenceItem) -> int:
+        key = "CXR_LATERAL" if (ev.modality == "CXR" and "lateral" in ev.view.lower()) else ("CXR_PA" if ev.modality == "CXR" else ev.modality)
+        return authority_rank.get(key, 0)
+
+    concurrent = [e for e in evidence if e.modality != "PRIOR_CXR"]
+    pos_concurrent = sorted(
+        [e for e in concurrent if e.finding_polarity == "positive"],
+        key=_rank,
+        reverse=True,
+    )
+    has_normal_prior = any(e.modality == "PRIOR_CXR" and e.finding_polarity == "negative" for e in evidence)
+
+    if not pos_concurrent:
+        return (
+            "No acute cardiopulmonary abnormality identified",
+            [
+                "No focal parenchymal consolidation or suspicious pulmonary nodule",
+                "Correlate persistent clinical symptoms with non-pulmonary or airway etiologies",
+            ],
+        )
+
+    lead = pos_concurrent[0]
+    lead_label = (lead.key_pathology or verification.primary_hypothesis or "Thoracic abnormality").strip()
+    supporting_mods = sorted({e.modality for e in pos_concurrent})
+
+    if lead.modality == "PATHOLOGY":
+        primary_dx = f"{lead_label} (imaging–pathology concordant)"
+        diffs = [
+            lead_label,
+            "Metastatic pulmonary lesion (correlate with staging CT and immunohistochemistry)",
+            "Granulomatous / organizing inflammatory mass",
+        ]
+    elif lead.modality == "CT":
+        primary_dx = f"{lead_label} confirmed on multi-window chest CT"
+        diffs = [
+            lead_label,
+            "Primary bronchogenic neoplasm — correlate with tissue biopsy",
+            "Focal organizing pneumonia or infectious granuloma",
+        ]
+    else:
+        interval_tag = " (acute interval onset vs. prior CXR)" if has_normal_prior else ""
+        primary_dx = f"{lead_label}{interval_tag}"
+        diffs = [
+            lead_label,
+            "Community-acquired pneumonia / focal airspace consolidation",
+            "Focal atelectasis or post-infectious inflammatory opacity",
+        ]
+
+    # Add secondary distinct findings if multiple positive modalities contributed different terms
+    for extra in pos_concurrent[1:]:
+        lbl = (extra.key_pathology or "").strip()
+        if lbl and lbl.lower() not in {d.lower() for d in diffs}:
+            diffs.append(f"{lbl} ({extra.modality})")
+
+    if len(supporting_mods) >= 2 and "concordant" not in primary_dx.lower() and "interval" not in primary_dx.lower():
+        primary_dx = f"{primary_dx} (multi-source concordant)"
+
+    return primary_dx, diffs[:4]
+
+
 def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
     settings = get_settings()
     case = state["case"]
@@ -696,14 +767,35 @@ def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
             )
         )
     else:
-        gt = case.ground_truth
-        primary_dx = gt.get("primary_diagnosis") or verification.primary_hypothesis or "Thoracic finding verified"
-        diffs = gt.get("differential_diagnoses") or [primary_dx, "Post-infectious / inflammatory change"]
+        primary_dx, diffs = _synthesize_impression_from_evidence(evidence, verification)
         conflict_banner = None
         clinical_summary = (
             f"Case-level synthesis for {case.patient.anonymized_id} ({case.patient.age}{case.patient.sex}, "
             f"{case.patient.chief_complaint}): {primary_dx}. {verification.explanation}"
         )
+
+        # Optional live LLM synthesis in non-mock modes (100% evidence-grounded; zero ground_truth)
+        if settings.use_remote_llm:
+            llm_out = _call_orchestrator_llm(
+                REPORTER_SYSTEM_PROMPT,
+                json.dumps(
+                    {
+                        "patient": case.patient.model_dump(),
+                        "verification_status": verification.status.value,
+                        "verification_explanation": verification.explanation,
+                        "evidence": [e.model_dump() for e in evidence],
+                        "guidelines": guideline_hits,
+                    }
+                ),
+            )
+            if llm_out:
+                if llm_out.get("primary_diagnosis"):
+                    primary_dx = str(llm_out["primary_diagnosis"]).strip()
+                if isinstance(llm_out.get("differential_diagnoses"), list) and llm_out["differential_diagnoses"]:
+                    diffs = [str(x).strip() for x in llm_out["differential_diagnoses"] if str(x).strip()][:4]
+                if llm_out.get("clinical_summary"):
+                    clinical_summary = str(llm_out["clinical_summary"]).strip()
+
         cited_statements.append(
             ReportCitation(
                 sentence=f"Case-level impression: {primary_dx}, supported by concordant multi-source evidence.",
@@ -723,24 +815,6 @@ def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 section="recommendations",
             )
         )
-
-    # Optional LLM phrasing polish in non-mock modes (preserving strict conflict safety guard)
-    if settings.use_remote_llm and not verification.has_conflict_alert:
-        llm_out = _call_orchestrator_llm(
-            REPORTER_SYSTEM_PROMPT,
-            json.dumps(
-                {
-                    "patient": case.patient.model_dump(),
-                    "verification_status": verification.status.value,
-                    "evidence": [e.model_dump() for e in evidence],
-                    "guidelines": guideline_hits,
-                }
-            ),
-        )
-        if llm_out and llm_out.get("clinical_summary"):
-            clinical_summary = str(llm_out["clinical_summary"])
-            if llm_out.get("primary_diagnosis"):
-                primary_dx = str(llm_out["primary_diagnosis"])
 
     report = DiagnosticReport(
         case_id=case.case_id,

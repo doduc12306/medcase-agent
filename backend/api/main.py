@@ -94,8 +94,10 @@ def get_case_detail(case_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc))
     phi = check_phi_deidentified(case)
     approval = _safety.get_approval(case_id)
+    case_payload = case.model_dump()
+    case_payload.pop("ground_truth", None)
     return {
-        "case": case.model_dump(),
+        "case": case_payload,
         "phi_check": phi.model_dump(),
         "approval": approval.model_dump() if approval else None,
     }

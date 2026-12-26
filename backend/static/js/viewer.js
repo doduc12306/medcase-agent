@@ -172,7 +172,8 @@ export function paintCanvas(c, ev, tempAnn = null) {
 
   if (!APP.origOnly) {
     if (APP.heat && APP.currentHeatmap) ctx.drawImage(APP.currentHeatmap, 0, 0, w, h);
-    if (APP.roi && ev.roi) {
+    const roiOnSlice = ev.modality !== 'CT' || ev.slice_index == null || Math.abs(APP.ctSlice - ev.slice_index) <= 1;
+    if (APP.roi && ev.roi && roiOnSlice) {
       const r = ev.roi;
       const rx = r.xmin * w, ry = r.ymin * h, rw = (r.xmax - r.xmin) * w, rh = (r.ymax - r.ymin) * h;
       ctx.strokeStyle = '#38bdf8';
@@ -222,9 +223,14 @@ export function paintCanvas(c, ev, tempAnn = null) {
   }
   ctx.restore();
 
+  const ctStudy = ev.modality === 'CT' ? c.studies.find(s => s.study_id === ev.study_id) : null;
+  const ctTotal = ctStudy?.num_slices || 16;
+  const ctSliceNote = ev.modality === 'CT' && ev.roi && ev.slice_index != null
+    ? (Math.abs(APP.ctSlice - ev.slice_index) <= 1 ? '<br>Lesion plane' : `<br>Lesion on slice ${ev.slice_index + 1}`)
+    : '';
   $('cnTL').innerHTML = `${esc(c.patient.anonymized_id)}<br>${c.patient.age}${c.patient.sex} · ${esc(c.case_id)}`;
   $('cnTR').innerHTML = `${esc(ev.modality)} · ${esc(ev.view.split('(')[0].trim())}<br>${ev.modality === 'CT' ? APP.ctWindow.charAt(0).toUpperCase() + APP.ctWindow.slice(1) + ' window' : 'R ← → L'}`;
-  $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}` : `${ev.evidence_id} · ${Math.round(ev.confidence * 100)}%`;
+  $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}/${ctTotal}${ctSliceNote}` : `${ev.evidence_id} · ${Math.round(ev.confidence * 100)}%`;
   $('cnBR').innerHTML = `Zoom ${APP.zoom.toFixed(2)}×${APP.origOnly ? '<br>Original' : ''}`;
 }
 
