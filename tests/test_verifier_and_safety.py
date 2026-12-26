@@ -103,3 +103,36 @@ def test_patient_pdf_escapes_xml_special_chars_and_placeholder_name(tmp_path: Pa
     )
     assert pdf_bytes.startswith(b"%PDF")
     assert len(pdf_bytes) > 1500
+
+
+def test_pa_positive_with_lateral_negative_alone_is_not_false_conflict() -> None:
+    """Complementary 2-view CXR (e.g., cardiomegaly visible on PA only) must NOT trigger cross-modal conflict."""
+    from backend.agent.verifier import verify_case_evidence
+    from backend.schemas.case import EvidenceItem
+
+    case = CaseStore().get_case("CASE-001")
+    # Remove Prior CXR so only PA + Lateral remain
+    case = case.model_copy(update={"studies": [s for s in case.studies if s.modality != "PRIOR_CXR"]})
+    ev_pa = EvidenceItem(
+        evidence_id="E1",
+        study_id="S1_PA_CXR",
+        modality="CXR",
+        view="PA Frontal",
+        finding_summary="Enlarged cardiac silhouette (cardiomegaly).",
+        finding_polarity="positive",
+        key_pathology="Cardiomegaly",
+        confidence=0.86,
+    )
+    ev_lat = EvidenceItem(
+        evidence_id="E2",
+        study_id="S2_LAT_CXR",
+        modality="CXR",
+        view="Lateral",
+        finding_summary="Clear lung fields on lateral projection.",
+        finding_polarity="negative",
+        key_pathology="Normal",
+        confidence=0.84,
+    )
+    ver = verify_case_evidence(case, [ev_pa, ev_lat], {}, "Cardiomegaly")
+    assert ver.status == VerificationStatus.SUPPORTED
+    assert ver.has_conflict_alert is False

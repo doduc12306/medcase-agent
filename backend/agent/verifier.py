@@ -15,9 +15,9 @@ from backend.schemas.case import CaseMetadata, EvidenceItem
 MODALITY_WEIGHTS: dict[str, float] = {
     "PATHOLOGY": 4.0,
     "CT": 3.5,
-    "CXR_LATERAL": 2.2,
+    "CXR_LATERAL": 1.8,  # Complementary orthogonal view to PA CXR (peer weight, not overriding PA alone)
     "LAB": 1.8,
-    "CXR_PA": 1.5,
+    "CXR_PA": 1.8,
     "PRIOR_CXR": 0.0,  # Longitudinal baseline: normal prior confirms interval change, NOT a conflict
 }
 
@@ -103,11 +103,14 @@ def verify_case_evidence(
         and any(k in (e.key_pathology + " " + e.finding_summary).lower() for k in ("nodule", "mass", "spiculated", "malignan"))
         for e in evidence
     )
+    # ACR 2-view chest radiograph standard: when a paired Lateral view is available, always inspect it
+    # (15-25% of retrocardiac/posterior/effusion findings are obscured on frontal PA alone) while skipping distractors.
+    if "CXR_LATERAL" not in fetched_modalities and any(
+        s.modality == "CXR" and "lateral" in s.view.lower() for s in available_unfetched
+    ):
+        missing.append("Lateral CXR")
+
     if has_suspicious_pa:
-        if "CXR_LATERAL" not in fetched_modalities and any(
-            s.modality == "CXR" and "lateral" in s.view.lower() for s in available_unfetched
-        ):
-            missing.append("Lateral CXR")
         if "PRIOR_CXR" not in fetched_modalities and any(s.modality == "PRIOR_CXR" for s in available_unfetched):
             # Only request Prior CXR if no nodule/CT/pathology workup dominates, or for opacity comparison
             if not pa_mentions_nodule:
@@ -163,12 +166,17 @@ def verify_case_evidence(
             neg_items.append(ev)
             neg_weight += w * (1.1 if (cms and cms.relative_margin <= 0) else 0.95)
 
-    # Detect true clinical contradiction: initial PA positive vs higher-authority concurrent negatives
+    # Detect true cross-modal contradiction:
+    # Requires EITHER a definitive higher-authority refutation (CT or PATHOLOGY negative)
+    # OR >= 2 independent concurrent negative non-PA modalities outweighing positive findings.
+    # A single Lateral CXR alone is complementary to PA (e.g., cardiomegaly is assessed on PA) and not a conflict.
     conflict_pairs: list[ConflictPair] = []
     high_authority_negatives = [
         e for e in neg_items if _authority_key(e) in {"CT", "PATHOLOGY", "CXR_LATERAL", "LAB"}
     ]
-    if pos_items and high_authority_negatives and neg_weight >= pos_weight:
+    has_definitive_negative = any(_authority_key(e) in {"CT", "PATHOLOGY"} for e in high_authority_negatives)
+    has_multi_source_refutation = len(high_authority_negatives) >= 2
+    if pos_items and (has_definitive_negative or has_multi_source_refutation) and neg_weight >= pos_weight:
         for p in pos_items:
             for n in high_authority_negatives:
                 n_margin = score_by_ev.get(n.evidence_id)

@@ -28,6 +28,9 @@ from backend.services.telemetry import compute_telemetry
 
 logger = logging.getLogger(__name__)
 
+# Fast circuit-breaker for local Ollama health so unreachable Ollama never stalls 30s per step
+_OLLAMA_DOWN_UNTIL: float = 0.0
+
 
 def _emit(state: CaseDiagnosisState, event: AgentStepEvent) -> None:
     sink = state.get("event_sink")
@@ -42,6 +45,7 @@ def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, An
     (prevents slow 30s Qwen3 thinking & huge 40k KV-cache allocations), and OpenAI-compatible
     API otherwise (Gemini / OpenAI / vLLM).
     """
+    global _OLLAMA_DOWN_UNTIL
     settings = get_settings()
     if not settings.use_remote_llm:
         return None
@@ -53,23 +57,31 @@ def _call_orchestrator_llm(system_prompt: str, user_prompt: str) -> dict[str, An
         is_ollama = ("11434" in base) or (settings.llm_api_key.lower() == "ollama")
 
         if is_ollama:
+            now = time.monotonic()
+            if now < _OLLAMA_DOWN_UNTIL:
+                return None
             ollama_root = base[:-3] if base.endswith("/v1") else base
-            resp = httpx.post(
-                f"{ollama_root}/api/chat",
-                json={
-                    "model": settings.llm_model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "stream": False,
-                    "think": False,
-                    "keep_alive": "30m",
-                    "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 320},
-                },
-                timeout=30.0,
-            )
-            resp.raise_for_status()
+            try:
+                resp = httpx.post(
+                    f"{ollama_root}/api/chat",
+                    json={
+                        "model": settings.llm_model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        "stream": False,
+                        "think": False,
+                        "keep_alive": "30m",
+                        "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 240},
+                    },
+                    timeout=httpx.Timeout(connect=2.0, read=18.0, write=5.0, pool=2.0),
+                )
+                resp.raise_for_status()
+            except Exception:
+                # Cool down for 45s on timeout/connection error instead of burning 30s on every node
+                _OLLAMA_DOWN_UNTIL = time.monotonic() + 45.0
+                raise
             content = resp.json().get("message", {}).get("content", "") or ""
         else:
             from openai import OpenAI
@@ -384,8 +396,23 @@ def executor_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
                 tool_calls.append(tc_seg)
                 _emit(state, AgentStepEvent(event_type="tool_call", step=step, node="executor", message=tc_seg.summary, payload=tc_seg.model_dump()))
 
-            polarity = vlm_res["finding_polarity"] if vlm_res["finding_polarity"] != "indeterminate" else cxr_res["finding_polarity"]
-            key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
+            # Dual-model CXR fusion: combine specialist MedGemma VLM with TorchXRayVision DenseNet-121
+            vlm_pol = vlm_res["finding_polarity"]
+            cxr_pol = cxr_res["finding_polarity"]
+            cxr_top_prob = max((cxr_res.get("top_findings") or {}).values(), default=0.0)
+            if vlm_pol == "positive":
+                polarity = "positive"
+                key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
+            elif cxr_pol == "positive" and cxr_top_prob >= 0.65:
+                # High-confidence DenseNet-121 chest-radiograph abnormality caught even when VLM is conservative
+                polarity = "positive"
+                key_path = cxr_res["primary_pathology"]
+            elif vlm_pol != "indeterminate":
+                polarity = vlm_pol
+                key_path = vlm_res["key_pathology"] or cxr_res["primary_pathology"]
+            else:
+                polarity = cxr_pol
+                key_path = cxr_res["primary_pathology"]
             if not primary_hypothesis and polarity == "positive":
                 primary_hypothesis = key_path
 

@@ -227,7 +227,7 @@ def build_benchmark30_cohort(
                     "date": "2026-12-01",
                     "description": "Orthogonal lateral chest radiograph (NIH Open-i)",
                     "file_path": "lateral.png",
-                    "clinical_priority": "confirmatory" if is_pos else "auxiliary",
+                    "clinical_priority": "confirmatory",
                     "structured_data": {
                         "mock_cxr": {
                             "top_findings": {label: 0.81 if is_pos else 0.07},
@@ -761,9 +761,10 @@ def main() -> None:
 
     rows: list[dict[str, Any]] = []
     done_ids: set[str] = set()
+    valid_case_set = set(case_ids)
     if args.resume and csv_path.exists():
         with csv_path.open("r", encoding="utf-8") as f:
-            existing = list(csv.DictReader(f))
+            existing = [r for r in csv.DictReader(f) if r.get("case_id") in valid_case_set]
         counts_by_cid: dict[str, int] = {}
         for r in existing:
             counts_by_cid[r["case_id"]] = counts_by_cid.get(r["case_id"], 0) + 1

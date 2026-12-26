@@ -151,9 +151,17 @@ class MedGemmaVLM:
             if modality.upper() in {"CT", "CXR", "PRIOR_CXR"}
             else 'Set "roi_box": null for histopathology patches.'
         )
+        cxr_checklist = (
+            "Systematically inspect cardiac silhouette (cardiomegaly), lung fields (consolidation, pneumonia, opacity, "
+            "nodule/mass, atelectasis, edema), and pleura (effusion, pneumothorax). Set finding_polarity to \"positive\" "
+            "if ANY clinically relevant cardiopulmonary abnormality is present, and \"negative\" only if lungs and heart appear normal.\n"
+            if modality.upper() in {"CXR", "PRIOR_CXR"}
+            else ""
+        )
         prompt = (
             f"You are a board-certified thoracic specialist analyzing a {modality} medical image.\n"
             f"Clinical context/question: {clinical_question}\n"
+            f"{cxr_checklist}"
             "Respond ONLY with valid JSON containing keys: "
             '"finding_summary" (concise clinical description), '
             '"key_pathology" (short label or "Normal"), '
