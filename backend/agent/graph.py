@@ -906,6 +906,13 @@ def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
             )
         )
 
+    # Filter out artifact/conflict-only guideline on concordant SUPPORTED cases so references stay clinically relevant
+    relevant_guidelines = [
+        g
+        for g in guideline_hits
+        if verification.has_conflict_alert or "CONFLICT" not in str(g.get("id", "")).upper()
+    ] or guideline_hits[:1]
+
     report = DiagnosticReport(
         case_id=case.case_id,
         app_name=settings.app_name,
@@ -916,7 +923,7 @@ def reporter_node(state: CaseDiagnosisState) -> CaseDiagnosisState:
         conflict_banner_message=conflict_banner,
         clinical_summary=clinical_summary,
         cited_statements=cited_statements,
-        guideline_references=[f"{g['id']}: {g['source']}" for g in guideline_hits],
+        guideline_references=[f"{g['id']}: {g['source']}" for g in relevant_guidelines],
     )
     _emit(
         state,

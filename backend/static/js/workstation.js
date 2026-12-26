@@ -195,7 +195,11 @@ export function renderRightPanel(c, run) {
     }
 
     if (r.guideline_references?.length) {
-      html += `<div class="pad sm mu"><b>Guidelines:</b> ${esc(r.guideline_references.join('; '))}</div>`;
+      const cleanRefs = r.guideline_references.map(g => String(g).replace(/^[A-Z0-9-]+:\s*/, '').trim());
+      html += `<div class="grp"><span>Clinical references</span><span class="cnt">${cleanRefs.length}</span></div>
+        <div class="pad sm mu" style="padding-top:8px;padding-bottom:4px">
+          <ul style="margin:0 0 0 16px;display:flex;flex-direction:column;gap:4px">${cleanRefs.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+        </div>`;
     }
     html += `<div class="pad"><button type="button" class="pri" data-act="tab" data-t="rep" style="width:100%">Review record, sign off &amp; export PDF</button></div>`;
   }
