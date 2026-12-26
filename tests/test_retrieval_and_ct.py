@@ -45,8 +45,10 @@ def test_ct_nodule_blob_fallback_localizes_nodule(tmp_path: Path) -> None:
 
     nod_png = tmp_path / "nodule_lung.png"
     norm_png = tmp_path / "normal_lung.png"
-    render_ct_slice_png(nod_vol, slice_index=8, window="lung", out_path=nod_png)
-    render_ct_slice_png(norm_vol, slice_index=8, window="lung", out_path=norm_png)
+    nod_bytes, _ = render_ct_slice_png(nod_vol, slice_index=8, window="lung")
+    norm_bytes, _ = render_ct_slice_png(norm_vol, slice_index=8, window="lung")
+    nod_png.write_bytes(nod_bytes)
+    norm_png.write_bytes(norm_bytes)
 
     roi = detect_ct_nodule_blob_fallback(nod_png, label="Solid nodule")
     assert roi is not None

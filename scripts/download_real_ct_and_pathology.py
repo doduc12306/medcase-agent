@@ -51,98 +51,202 @@ def _to_radiological_axial(vol_ras_2d: np.ndarray) -> np.ndarray:
     return np.ascontiguousarray(vol_ras_2d[::-1, ::-1].T)
 
 
+def _is_lung_aca_label(text: str) -> bool:
+    s = text.strip().lower().replace("-", "_").replace(" ", "_")
+    if "colon" in s:
+        return False
+    return ("lung_aca" in s) or ("lungaca" in s) or ("lung" in s and "adeno" in s)
+
+
+def _save_pathology_result(im: Image.Image, out_dir: Path, meta: dict[str, Any]) -> dict[str, Any]:
+    out_png = out_dir / "pathology_lung_aca.png"
+    meta_path = out_dir / "pathology_meta.json"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    im.convert("RGB").resize((512, 512), resample=Image.Resampling.LANCZOS).save(out_png, format="PNG")
+    meta["file"] = out_png.name
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"[DONE] Saved real LC25000 lung adenocarcinoma H&E tile -> {out_png} ({meta.get('dataset')})")
+    return meta
+
+
+def _row_is_lung_aca(
+    row: dict[str, Any],
+    lbl_col: str | None,
+    label_names: list[str],
+    organ_col: str | None,
+    organ_names: list[str],
+) -> tuple[bool, str]:
+    """
+    Verify that a dataset row is strictly Lung Adenocarcinoma (NEVER colon adenocarcinoma).
+    Handles both:
+      - 2-column schema (e.g. 1aurent/LC25000): organ='lung' AND label='adenocarcinomas'
+      - 1-column schema (e.g. haoling1/LC25000): label='lung_aca' / 'Lung adenocarcinoma'
+    """
+    lbl_raw = row.get(lbl_col) if lbl_col else None
+    lbl_str = (
+        label_names[lbl_raw]
+        if isinstance(lbl_raw, int) and 0 <= lbl_raw < len(label_names)
+        else (str(lbl_raw) if lbl_raw is not None else "")
+    )
+
+    if organ_col is not None and organ_col in row:
+        org_raw = row.get(organ_col)
+        org_str = (
+            organ_names[org_raw]
+            if isinstance(org_raw, int) and 0 <= org_raw < len(organ_names)
+            else str(org_raw or "")
+        )
+        if "lung" in org_str.lower() and "adeno" in lbl_str.lower():
+            return True, f"{org_str}:{lbl_str}"
+        return False, f"{org_str}:{lbl_str}"
+
+    if _is_lung_aca_label(lbl_str):
+        return True, lbl_str
+
+    for v in row.values():
+        if isinstance(v, str) and _is_lung_aca_label(v):
+            return True, v
+    return False, lbl_str
+
+
 def download_real_pathology_tile(out_dir: Path) -> dict[str, Any]:
-    """Download a verified real Lung Adenocarcinoma H&E tile from LC25000 via HF Datasets Server."""
+    """
+    Download a verified real Lung Adenocarcinoma H&E tile (`lung_aca`) from LC25000
+    using self-discovering HF Datasets Server (`/splits` + `/first-rows` + `/filter`).
+    Supports both 2-column (`organ` + `label`, as in `1aurent/LC25000`) and 1-column (`lung_aca`) schemas.
+    """
     out_png = out_dir / "pathology_lung_aca.png"
     meta_path = out_dir / "pathology_meta.json"
     if out_png.exists() and meta_path.exists() and out_png.stat().st_size > 20_000:
         print(f"[CACHED] Real H&E pathology tile already present: {out_png}")
         return json.loads(meta_path.read_text(encoding="utf-8"))
 
+    hf_token = (os.environ.get("HF_TOKEN") or "").strip() or None
+    headers = {"User-Agent": "medcase-agent/0.1"}
+    if hf_token:
+        headers["Authorization"] = f"Bearer {hf_token}"
+
     candidates = [
-        ("1aurent/LC25000", "default", "train"),
-        ("haoling1/LC25000", "default", "train"),
-        ("Alejandro98/LC25000", "default", "train"),
+        "1aurent/LC25000",
+        "haoling1/LC25000",
+        "Alejandro98/LC25000",
+        "ThohithReddy/LC25000",
     ]
 
-    with httpx.Client(timeout=35.0, follow_redirects=True, headers={"User-Agent": "medcase-agent/0.1"}) as client:
-        for dataset_id, config, split in candidates:
+    with httpx.Client(timeout=20.0, follow_redirects=True, headers=headers) as client:
+        for dataset_id in candidates:
             try:
-                # Inspect features first to identify exact integer/text label for `lung_aca`
-                info_resp = client.get(
-                    "https://datasets-server.huggingface.co/info",
-                    params={"dataset": dataset_id, "config": config},
+                sp_resp = client.get(
+                    "https://datasets-server.huggingface.co/splits",
+                    params={"dataset": dataset_id},
                 )
-                label_names: list[str] = []
-                if info_resp.status_code == 200:
-                    feats = info_resp.json().get("dataset_info", {}).get("features", {})
-                    for key in ("label", "labels", "class", "category"):
-                        if key in feats and isinstance(feats[key], dict) and "names" in feats[key]:
-                            label_names = list(feats[key]["names"])
-                            break
+                if sp_resp.status_code != 200:
+                    print(f"  [SKIP] {dataset_id} /splits HTTP {sp_resp.status_code}")
+                    continue
+                splits = sp_resp.json().get("splits", [])
+                if not splits:
+                    continue
 
-                target_label_idx: int | None = None
-                for i, nm in enumerate(label_names):
-                    if "lung_aca" in nm.lower() or ("lung" in nm.lower() and "adeno" in nm.lower()):
-                        target_label_idx = i
-                        break
+                for sp in splits[:2]:
+                    config = sp.get("config", "default")
+                    split = sp.get("split", "train")
 
-                # Scan up to a few offsets to locate a genuine `lung_aca` image
-                for offset in (0, 5000, 10000, 15000, 20000):
-                    resp = client.get(
-                        HF_ROWS_API,
-                        params={
-                            "dataset": dataset_id,
-                            "config": config,
-                            "split": split,
-                            "offset": offset,
-                            "length": 15,
-                        },
+                    fr_resp = client.get(
+                        "https://datasets-server.huggingface.co/first-rows",
+                        params={"dataset": dataset_id, "config": config, "split": split},
                     )
-                    if resp.status_code != 200:
-                        break
-                    rows = resp.json().get("rows", [])
-                    for item in rows:
-                        row = item.get("row", {})
-                        lbl = row.get("label", row.get("labels", row.get("class")))
-                        matched = False
-                        if isinstance(lbl, str) and (
-                            "lung_aca" in lbl.lower()
-                            or ("lung" in lbl.lower() and "adeno" in lbl.lower())
-                        ):
-                            matched = True
-                        elif isinstance(lbl, int) and target_label_idx is not None and lbl == target_label_idx:
-                            matched = True
-                        elif isinstance(lbl, int) and not label_names and lbl == 0:
-                            # Fallback only if filename hints lung_aca
-                            fname = str(row.get("filename") or row.get("path") or "").lower()
-                            if "lungaca" in fname or "lung_aca" in fname:
-                                matched = True
+                    if fr_resp.status_code != 200:
+                        continue
+                    fr_data = fr_resp.json()
+                    features = fr_data.get("features", [])
 
+                    img_col: str | None = None
+                    lbl_col: str | None = None
+                    label_names: list[str] = []
+                    organ_col: str | None = None
+                    organ_names: list[str] = []
+
+                    for f in features:
+                        fname = f.get("name", "")
+                        ftype = f.get("type", {})
+                        low_n = fname.lower()
+                        if isinstance(ftype, dict) and ftype.get("_type") == "Image":
+                            img_col = fname
+                        elif low_n == "organ":
+                            organ_col = fname
+                            if isinstance(ftype, dict) and "names" in ftype:
+                                organ_names = list(ftype["names"])
+                        elif low_n in {"label", "labels", "class", "category", "dx"} or (
+                            isinstance(ftype, dict) and ftype.get("_type") == "ClassLabel" and not lbl_col
+                        ):
+                            lbl_col = fname
+                            if isinstance(ftype, dict) and "names" in ftype:
+                                label_names = list(ftype["names"])
+
+                    img_col = img_col or "image"
+                    print(
+                        f"  [INFO] {dataset_id} ({config}/{split}): img={img_col}, "
+                        f"organ={organ_col}({organ_names}), lbl={lbl_col}({label_names})"
+                    )
+
+                    candidate_rows: list[dict[str, Any]] = list(fr_data.get("rows", []))
+
+                    # If not already in first-rows, jump straight via /filter
+                    has_hit = any(
+                        _row_is_lung_aca(it.get("row", {}), lbl_col, label_names, organ_col, organ_names)[0]
+                        for it in candidate_rows
+                    )
+                    if not has_hit and lbl_col:
+                        where_parts: list[str] = []
+                        if organ_col and organ_names:
+                            lung_i = next((i for i, n in enumerate(organ_names) if "lung" in n.lower()), None)
+                            adeno_i = next((i for i, n in enumerate(label_names) if "adeno" in n.lower()), None)
+                            if lung_i is not None and adeno_i is not None:
+                                where_parts.append(f'"{organ_col}"={lung_i} AND "{lbl_col}"={adeno_i}')
+                        else:
+                            t_i = next((i for i, n in enumerate(label_names) if _is_lung_aca_label(n)), None)
+                            if t_i is not None:
+                                where_parts.append(f'"{lbl_col}"={t_i}')
+                        for where in where_parts:
+                            flt_resp = client.get(
+                                "https://datasets-server.huggingface.co/filter",
+                                params={
+                                    "dataset": dataset_id,
+                                    "config": config,
+                                    "split": split,
+                                    "where": where,
+                                    "length": 5,
+                                },
+                            )
+                            if flt_resp.status_code == 200:
+                                candidate_rows = flt_resp.json().get("rows", []) + candidate_rows
+
+                    for item in candidate_rows:
+                        row = item.get("row", {})
+                        matched, label_desc = _row_is_lung_aca(row, lbl_col, label_names, organ_col, organ_names)
                         if not matched:
                             continue
-                        img_field = row.get("image") or row.get("img")
+                        img_field = row.get(img_col) or row.get("image") or row.get("img")
                         src = img_field.get("src") if isinstance(img_field, dict) else None
                         if not src:
                             continue
                         img_resp = client.get(src)
                         img_resp.raise_for_status()
-                        im = Image.open(io.BytesIO(img_resp.content)).convert("RGB")
-                        im = im.resize((512, 512), resample=Image.Resampling.LANCZOS)
-                        out_dir.mkdir(parents=True, exist_ok=True)
-                        im.save(out_png, format="PNG")
-                        meta = {
-                            "source": f"LC25000 Lung Adenocarcinoma H&E (Borkowski et al., arXiv:1912.12142; mirror: {dataset_id})",
-                            "dataset": dataset_id,
-                            "row_idx": item.get("row_idx"),
-                            "label_name": label_names[lbl] if isinstance(lbl, int) and lbl < len(label_names) else str(lbl),
-                            "file": out_png.name,
-                        }
-                        meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-                        print(f"[DONE] Saved real LC25000 lung adenocarcinoma H&E tile -> {out_png} ({dataset_id})")
-                        return meta
+                        im = Image.open(io.BytesIO(img_resp.content))
+                        return _save_pathology_result(
+                            im,
+                            out_dir,
+                            {
+                                "source": f"LC25000 Lung Adenocarcinoma H&E (Borkowski et al., arXiv:1912.12142; mirror: {dataset_id})",
+                                "dataset": dataset_id,
+                                "config": config,
+                                "split": split,
+                                "row_idx": item.get("row_idx"),
+                                "label_name": label_desc,
+                            },
+                        )
             except Exception as exc:
-                print(f"  Mirror {dataset_id} skipped ({exc})")
+                print(f"  [WARN] Mirror {dataset_id} failed ({exc})")
 
     raise RuntimeError("Could not download real LC25000 H&E pathology tile from Hugging Face mirrors.")
 
@@ -170,20 +274,30 @@ def download_real_ct_volumes(out_dir: Path, num_slices: int = 16, size: int = 25
         ) from exc
 
     hf_token = (os.environ.get("HF_TOKEN") or "").strip() or None
-    api = HfApi(token=hf_token)
+    headers = {"User-Agent": "medcase-agent/0.1"}
+    if hf_token:
+        headers["Authorization"] = f"Bearer {hf_token}"
     repos = ["MedOtter/LIDC-IDRI", "Kotomiya07/LIDC-IDRI"]
     last_err: Exception | None = None
 
     for repo_id in repos:
         try:
             print(f"Listing thoracic CT NIfTI files in Hugging Face dataset {repo_id}...")
-            files = api.list_repo_files(repo_id=repo_id, repo_type="dataset")
-            img_files = sorted(f for f in files if f.startswith("images/") and f.endswith(".nii.gz"))
-            mask_set = {f for f in files if f.startswith("masks/") and f.endswith(".nii.gz")}
+            # Query ONLY images/ and masks/ subtrees (fast ~0.4s; avoids paginating 50,000+ masks_annotation files)
+            with httpx.Client(timeout=20.0, follow_redirects=True, headers=headers) as client:
+                r_img = client.get(f"https://huggingface.co/api/datasets/{repo_id}/tree/main/images")
+                r_msk = client.get(f"https://huggingface.co/api/datasets/{repo_id}/tree/main/masks")
+            if r_img.status_code != 200 or r_msk.status_code != 200:
+                print(f"  [SKIP] {repo_id} tree API returned images={r_img.status_code}, masks={r_msk.status_code}")
+                continue
+            img_entries = [x for x in r_img.json() if str(x.get("path", "")).endswith(".nii.gz")]
+            mask_set = {str(x.get("path", "")) for x in r_msk.json() if str(x.get("path", "")).endswith(".nii.gz")}
+            # Sort by smallest scan first for fast reliable download
+            img_entries.sort(key=lambda x: int(x.get("size") or 999_999_999))
             pairs = [
-                (img_f, "masks/" + img_f.split("/", 1)[1])
-                for img_f in img_files
-                if ("masks/" + img_f.split("/", 1)[1]) in mask_set
+                (str(x["path"]), "masks/" + str(x["path"]).split("/", 1)[1])
+                for x in img_entries
+                if ("masks/" + str(x["path"]).split("/", 1)[1]) in mask_set
             ]
             if not pairs:
                 continue
