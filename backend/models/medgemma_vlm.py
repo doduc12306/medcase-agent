@@ -54,23 +54,62 @@ def _extract_kv_fields(text: str) -> dict[str, Any]:
     return out
 
 
-def _clean_summary_text(text: str, max_len: int = 360) -> str:
-    """Strip leaked metadata lines / markdown noise and avoid mid-word truncation."""
+def _strip_thinking_tokens(text: str) -> str:
+    """
+    Strip Gemma-3 / MedGemma-1.5 internal thinking blocks (<unused94>thought ... <unused95>).
+    If a final answer follows <unused95>, keep only the final answer; if truncated mid-thought,
+    strip the raw tag and prompt meta-chatter so only clinical findings remain.
+    """
+    if "<unused95>" in text:
+        after = text.split("<unused95>", 1)[1].strip()
+        if after:
+            return after
+    cleaned = re.sub(r"<unused\d+>\s*(?:thought)?\s*", "", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    # Remove prompt-echoing scratchpad sentences if generation truncated before </thought>
+    cleaned = re.sub(
+        r"(?is)^.*?(?:analyze the image\s*:|cardiac silhouette\s*:|findings\s*:)",
+        lambda m: "" if "analyze the image" in m.group(0).lower() else m.group(0),
+        cleaned,
+        count=1,
+    )
+    cleaned = re.sub(r"(?i)\b(?:the user wants me to[^.:\n]*[.:]?|\d+\.\s*analyze the image\s*:?)", "", cleaned)
+    return cleaned.strip()
+
+
+def _clean_summary_text(text: str, max_len: int = 340) -> str:
+    """Strip leaked thinking tokens, repeated FINDINGS loops, metadata lines, and mid-word cuts."""
+    cleaned = _strip_thinking_tokens(text)
+    # Keep only the first non-empty block if model looped `FINDINGS: ... FINDINGS: ...`
+    parts = [p.strip() for p in re.split(r"(?i)\bfindings\s*:", cleaned) if p.strip()]
+    if parts:
+        cleaned = parts[0]
     # Remove any trailing KEY_VALUE metadata block if present
-    cleaned = re.split(r"(?im)^\s*(?:finding_summary|key_pathology|finding_polarity|confidence|roi_box)\s*:", text)[0]
+    cleaned = re.split(r"(?im)^\s*(?:finding_summary|key_pathology|finding_polarity|confidence|roi_box)\s*:", cleaned)[0]
     cleaned = re.sub(r"```(?:json)?|```", "", cleaned)
     cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
     cleaned = re.sub(r"(?m)^\s*[\*\-]\s+", "", cleaned)
-    cleaned = re.sub(r"(?i)^\s*findings\s*:\s*", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if not cleaned:
-        cleaned = re.sub(r"\s+", " ", text).strip()
+        cleaned = re.sub(r"\s+", " ", _strip_thinking_tokens(text)).strip()
+
+    # Deduplicate repeated consecutive sentences
+    sents = re.split(r"(?<=[.!?])\s+", cleaned)
+    deduped: list[str] = []
+    seen_low: set[str] = set()
+    for s in sents:
+        s_clean = s.strip()
+        key = s_clean.lower()
+        if s_clean and key not in seen_low:
+            seen_low.add(key)
+            deduped.append(s_clean)
+    cleaned = " ".join(deduped).strip()
+
     if len(cleaned) > max_len:
         cut = cleaned[:max_len]
         last_dot = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
-        cleaned = cut[: last_dot + 1].strip() if last_dot > 80 else (cut.rsplit(" ", 1)[0].rstrip(",;:") + "...")
+        cleaned = cut[: last_dot + 1].strip() if last_dot > 80 else (cut.rsplit(" ", 1)[0].rstrip(",;:") + ".")
     elif cleaned and cleaned[-1] not in ".!?)":
-        # If generation truncated mid-sentence/mid-word, trim back to the last complete sentence if available
         last_dot = max(cleaned.rfind("."), cleaned.rfind("!"), cleaned.rfind("?"))
         if last_dot > 60:
             cleaned = cleaned[: last_dot + 1].strip()
@@ -134,9 +173,10 @@ def _infer_polarity_from_prose(text: str) -> str:
 
 def _parse_medgemma_output(decoded: str) -> dict[str, Any]:
     """Unified parser for MedGemma responses (JSON, KEY: VALUE, or raw radiology prose)."""
-    parsed = _extract_json_block(decoded) or _extract_kv_fields(decoded)
+    clean_raw = _strip_thinking_tokens(decoded)
+    parsed = _extract_json_block(clean_raw) or _extract_kv_fields(clean_raw)
     raw_summary = str(parsed.get("finding_summary") or "").strip()
-    summary = _clean_summary_text(raw_summary if raw_summary else decoded)
+    summary = _clean_summary_text(raw_summary if raw_summary else clean_raw)
 
     polarity = str(parsed.get("finding_polarity", "indeterminate")).lower().strip()
     if polarity not in {"positive", "negative", "indeterminate"}:
@@ -340,17 +380,33 @@ class MedGemmaVLM:
                 ],
             }
         ]
-        inputs = processor.apply_chat_template(
-            messages,
-            add_generation_prompt=True,
-            tokenize=True,
-            return_dict=True,
-            return_tensors="pt",
-        ).to(model.device)
+        try:
+            inputs = processor.apply_chat_template(
+                messages,
+                add_generation_prompt=True,
+                enable_thinking=False,
+                tokenize=True,
+                return_dict=True,
+                return_tensors="pt",
+            ).to(model.device)
+        except TypeError:
+            inputs = processor.apply_chat_template(
+                messages,
+                add_generation_prompt=True,
+                tokenize=True,
+                return_dict=True,
+                return_tensors="pt",
+            ).to(model.device)
 
         input_len = inputs["input_ids"].shape[-1]
         with torch.inference_mode():
-            out = model.generate(**inputs, max_new_tokens=260, do_sample=False)
+            out = model.generate(
+                **inputs,
+                max_new_tokens=220,
+                do_sample=False,
+                repetition_penalty=1.18,
+                no_repeat_ngram_size=6,
+            )
         decoded = processor.decode(out[0][input_len:], skip_special_tokens=True).strip()
         vram.record_vram_usage()
 

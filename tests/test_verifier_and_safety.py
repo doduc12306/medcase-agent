@@ -174,3 +174,24 @@ def test_medgemma_parser_handles_prose_kv_and_negation_cleanly() -> None:
     res_norm = _parse_medgemma_output(prose_norm)
     assert res_norm["finding_polarity"] == "negative"
     assert res_norm["key_pathology"] == "Normal"
+
+    # Real MedGemma-1.5 <unused94>thought leak + greedy FINDINGS repetition loop
+    thought_leak = (
+        "<unused94>thought The user wants me to analyze a chest X-ray and provide a JSON output. "
+        "1. Analyze the image: Cardiac silhouette: The heart size appears within normal limits. "
+        "Lung fields: There is significant opacity in the left upper lobe, suggestive of consolidation or infiltrate."
+    )
+    res_th = _parse_medgemma_output(thought_leak)
+    assert "<unused94>" not in res_th["finding_summary"]
+    assert "user wants" not in res_th["finding_summary"].lower()
+    assert res_th["finding_polarity"] == "positive"
+
+    loop_norm = (
+        "The heart size is normal. The lungs are clear. There is no pleural effusion or pneumothorax. "
+        "The mediastinum is normal. FINDINGS: The heart size is normal. The lungs are clear. "
+        "There is no pleural effusion or pneumothorax. FINDINGS: The heart size is normal."
+    )
+    res_loop = _parse_medgemma_output(loop_norm)
+    assert res_loop["finding_polarity"] == "negative"
+    assert res_loop["finding_summary"].lower().count("heart size is normal") == 1
+    assert "FINDINGS:" not in res_loop["finding_summary"]
