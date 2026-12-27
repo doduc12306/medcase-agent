@@ -72,7 +72,7 @@ export function buildMedicalRecordHTML(c, run) {
       ${pdfReady ? '' : '<div class="wm" aria-hidden="true">Draft</div>'}
       <div style="display:flex;justify-content:space-between;font-size:13px">
         <span>Thoracic imaging report</span>
-        <span class="mono">${esc(c.case_id)} · ${esc(c.patient.anonymized_id)}</span>
+        <span class="mono">${esc(c.case_id)} - ${esc(c.patient.anonymized_id)}</span>
       </div>
       <h1 style="margin-bottom:16px">Diagnostic report</h1>
 

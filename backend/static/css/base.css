@@ -1,5 +1,7 @@
 /* Base tokens — crisp pure-white neutral palette with charcoal-black actions & Source Serif 4 + Inter typography */
 :root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
   --navy: #171717;
   --bg: #FFFFFF;
   --rail: #F9F9F9;
@@ -30,7 +32,7 @@ html, body { height: 100%; color-scheme: light; }
 #caseList, #center, #res, #cinfo, #msgs, #list { overscroll-behavior: contain; }
 
 body {
-  font: 14px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font: 14px/1.5 var(--font-sans);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -58,7 +60,7 @@ button.pri:hover:not(:disabled) { background: var(--pri-h); border-color: var(--
 button:disabled { opacity: .45; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
 h1, h2, h3 {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
@@ -92,7 +94,7 @@ button.brand {
   background: none;
   padding: 4px 6px;
   border-radius: 8px;
-  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif);
   font-weight: 600;
   font-size: 21px;
   line-height: 1.1;
@@ -301,7 +303,8 @@ button.profile-row:hover, button.profile-row[aria-expanded="true"] { background:
 .pop-sec-title { font-size: 12px; font-weight: 600; color: var(--mu); margin-bottom: 6px; }
 .sc-list { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; font-size: 12px; }
 kbd {
-  font: 600 11px "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font: 600 11px var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--tx);
   background: var(--surface);
   border: 1px solid var(--ln);
@@ -330,7 +333,7 @@ kbd {
 .sp { flex: 1; }
 .mu { color: var(--mu); }
 .sm { font-size: 12px; }
-.mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+.mono { font-variant-numeric: tabular-nums; }
 
 .card { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
 h3 { font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
@@ -367,7 +370,7 @@ table.wl { width: 100%; border-collapse: collapse; background: var(--p); border:
 }
 .home-hero { text-align: center; }
 .home-hero h1 {
-  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif);
   font-size: 36px;
   font-weight: 400;
   letter-spacing: -0.025em;

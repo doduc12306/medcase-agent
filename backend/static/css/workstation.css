@@ -148,7 +148,7 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   align-items: center;
   gap: 14px;
 }
-.empty-title { font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 400; color: var(--tx); letter-spacing: -0.02em; }
+.empty-title { font-family: var(--font-serif); font-size: 26px; font-weight: 400; color: var(--tx); letter-spacing: -0.02em; }
 .empty-cta { padding: 9px 22px; border-radius: 10px; font-size: 13.5px; min-width: 156px; }
 .rec-empty {
   max-width: 440px;
@@ -173,7 +173,8 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   position: absolute;
   top: 10px;
   left: 10px;
-  font: 600 11.5px "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font: 600 11.5px var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: #f1f5f9;
   background: rgba(11, 15, 20, .78);
   padding: 2px 8px;
@@ -182,7 +183,8 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
 
 .cn {
   position: absolute;
-  font: 10.5px/1.35 "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font: 11px/1.35 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: #e2e8f0;
   text-shadow: 0 0 3px #000, 0 0 3px #000;
   pointer-events: none;
@@ -344,7 +346,8 @@ button.ec {
   border-radius: 6px;
   padding: 1px 6px;
   margin-right: 4px;
-  font: 600 11.5px "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font: 600 11.5px var(--font-sans);
+  font-variant-numeric: tabular-nums;
   background: var(--acs);
   color: var(--ac);
 }
@@ -399,26 +402,26 @@ button.ec.sel { border-color: var(--pri); background: var(--pri); color: #fff; }
   border: 1px solid var(--ln);
   border-radius: 12px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, .05);
-  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif);
   font-size: 15px;
   color: #171717;
 }
-#paper h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 21px; font-weight: 500; text-align: center; margin: 10px 0 4px; }
-#paper h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--tx); }
+#paper h1 { font-family: var(--font-serif); font-size: 21px; font-weight: 500; text-align: center; margin: 10px 0 4px; }
+#paper h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; font-family: var(--font-sans); color: var(--tx); }
 .sec { padding: 8px 10px; margin: 0 -10px 6px; border-radius: 8px; border: 1px solid transparent; }
 .sec:hover { border-color: var(--ln); }
 .sec.pick { border-color: var(--pri); background: #FAFAFA; }
 .sec .txt { white-space: pre-wrap; }
-.sec .act { margin-left: auto; font: 12px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; display: flex; gap: 8px; align-items: center; }
+.sec .act { margin-left: auto; font: 12px var(--font-sans); display: flex; gap: 8px; align-items: center; }
 .sec .act label { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .sec .act button { padding: 2px 8px; background: #fff; color: var(--tx); border: 1px solid var(--ln); }
 .sec textarea { width: 100%; min-height: 84px; font: inherit; border: 1px solid var(--pri); border-radius: 6px; padding: 6px; background: #fff; color: #171717; }
-.tag { font: 10.5px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; border-radius: 4px; padding: 1px 6px; background: var(--oks); color: var(--ok); }
-.prop { font: 13px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; border: 1px dashed var(--ac); border-radius: 8px; padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; background: var(--acs); color: var(--tx); }
-.note { border: 1px solid #E5D4A1; background: #FFFDF5; border-radius: 8px; padding: 10px 12px; margin: 14px 0; font-size: 13.5px; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+.tag { font: 10.5px var(--font-sans); border-radius: 4px; padding: 1px 6px; background: var(--oks); color: var(--ok); }
+.prop { font: 13px var(--font-sans); border: 1px dashed var(--ac); border-radius: 8px; padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; background: var(--acs); color: var(--tx); }
+.note { border: 1px solid #E5D4A1; background: #FFFDF5; border-radius: 8px; padding: 10px 12px; margin: 14px 0; font-size: 13.5px; font-family: var(--font-sans); }
 .note.conflict { border-color: #b42318; background: #fdecea; color: #7f1d1d; }
-.wm { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font: 700 62px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #b4231814; transform: rotate(-24deg); pointer-events: none; }
-.signgate { background: #FAFAFA; border: 1px solid var(--ln); border-radius: 12px; padding: 16px 18px; margin-top: 16px; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 13.5px; }
+.wm { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font: 700 62px var(--font-sans); color: #b4231814; transform: rotate(-24deg); pointer-events: none; }
+.signgate { background: #FAFAFA; border: 1px solid var(--ln); border-radius: 12px; padding: 16px 18px; margin-top: 16px; font-family: var(--font-sans); font-size: 13.5px; }
 .signgate label { display: block; font-size: 12px; color: var(--mu); margin-bottom: 3px; font-weight: 500; }
 .signgate input, .signgate textarea { background: #fff; color: var(--tx); border: 1px solid var(--ln); border-radius: 8px; padding: 7px 10px; width: 100%; }
 .signgate textarea { min-height: 64px; resize: vertical; }
