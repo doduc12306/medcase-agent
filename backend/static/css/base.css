@@ -68,8 +68,8 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 body.rail-collapsed #caseRail { display: none; }
 
-.rail-expand-btn { display: none; }
-body.rail-collapsed .rail-expand-btn { display: inline-flex; }
+button.icon-btn.rail-expand-btn { display: none; }
+body.rail-collapsed button.icon-btn.rail-expand-btn { display: inline-flex; }
 
 /* Sidebar Top Bar: Brand + Search + Collapse */
 .rail-top { padding: 12px 12px 6px; flex: none; }
@@ -107,7 +107,7 @@ button.icon-btn {
 }
 button.icon-btn.sm { width: 28px; height: 28px; }
 button.icon-btn:hover { background: #f1f5f9; color: var(--tx); }
-button.icon-btn.active, button.icon-btn[aria-expanded="true"] {
+button.icon-btn.active, #btnSearchToggle[aria-expanded="true"], #btnFilterToggle[aria-expanded="true"] {
   background: var(--acs);
   color: var(--ac);
 }
