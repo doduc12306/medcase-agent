@@ -27,10 +27,14 @@ export function renderNav() {
 export function filteredCases() {
   const q = (APP.flt.q || '').toLowerCase();
   return APP.cases.filter(c => {
-    if (q && !(c.case_id + ' ' + c.title + ' ' + c.chief_complaint + ' ' + c.scenario_tag).toLowerCase().includes(q)) return false;
-    if (APP.flt.status === 'pending' && getRun(c.case_id)) return false;
-    if (APP.flt.status === 'analyzed' && !getRun(c.case_id)) return false;
-    if (APP.flt.status === 'conflict' && !getRun(c.case_id)?.verification?.has_conflict_alert) return false;
+    const detail = getCase(c.case_id);
+    const run = getRun(c.case_id);
+    const mods = detail ? detail.studies.map(s => s.modality).join(' ') : '';
+    const dx = run ? (run.report?.primary_diagnosis || '') : '';
+    if (q && !(c.case_id + ' ' + (detail?.patient?.anonymized_id || '') + ' ' + c.chief_complaint + ' ' + mods + ' ' + dx).toLowerCase().includes(q)) return false;
+    if (APP.flt.status === 'pending' && run) return false;
+    if (APP.flt.status === 'analyzed' && !run) return false;
+    if (APP.flt.status === 'conflict' && !run?.verification?.has_conflict_alert) return false;
     return true;
   });
 }
@@ -62,11 +66,10 @@ export function renderCaseRailList() {
   $('caseList').innerHTML = list.map(c => {
     const active = c.case_id === APP.caseId;
     const dot = caseDotMeta(c.case_id);
-    const shortTitle = (c.title || c.case_id).replace(/\s*\([^)]*\)\s*/g, '').trim();
     return `<button type="button" role="listitem" class="case-item ${active ? 'on' : ''}" data-select-case="${c.case_id}" aria-current="${active ? 'true' : 'false'}" title="${esc(c.case_id + ' — ' + dot.title)}">
       <div class="ci-body">
-        <div class="ci-title">${esc(shortTitle)}</div>
-        <div class="ci-sub"><span class="mono">${esc(c.case_id)}</span> · ${c.age}${c.sex}</div>
+        <div class="ci-title"><span class="mono">${esc(c.case_id)}</span> <span class="ci-demo">· ${c.age}${c.sex}</span></div>
+        <div class="ci-sub">${esc(c.chief_complaint)}</div>
       </div>
       <span class="ci-dot ${dot.cls}" aria-label="${esc(dot.title)}"></span>
     </button>`;
@@ -91,17 +94,15 @@ function greetingPrefix() {
 function buildHomeCaseRow(c) {
   const detail = getCase(c.case_id);
   const run = getRun(c.case_id);
-  const shortTitle = (c.title || c.case_id).replace(/\s*\([^)]*\)\s*/g, '').trim();
-  const mods = detail ? [...new Set(detail.studies.map(s => s.modality))].slice(0, 4).join(', ') : '';
-  const summaryLine = run
-    ? `${c.age}${c.sex} · ${run.report.primary_diagnosis}`
-    : `${c.age}${c.sex} · ${c.chief_complaint}${mods ? ` · ${mods}` : ''}`;
+  const studyCount = detail?.studies?.length ?? c.total_studies ?? 0;
+  const summaryLine = run ? run.report.primary_diagnosis : c.chief_complaint;
 
   return `<button type="button" class="wl-item" data-open-case="${c.case_id}">
     <span class="wli-body">
       <span class="wli-top">
         <span class="wli-id mono">${esc(c.case_id)}</span>
-        <span class="wli-title">${esc(shortTitle)}</span>
+        <span class="wli-title">${c.age}${c.sex}</span>
+        ${studyCount ? `<span class="wli-mods">${studyCount} studies</span>` : ''}
       </span>
       <span class="wli-sub">${esc(summaryLine)}</span>
     </span>
@@ -171,7 +172,7 @@ export function renderSubpage() {
         <div class="ph-left">
           <div>
             <h1>Evidence · <span class="mono">${esc(c.case_id)}</span></h1>
-            <div class="mu">${esc(c.patient.anonymized_id)} · ${c.patient.age}${c.patient.sex} · ${esc(c.title)}</div>
+            <div class="mu">${esc(c.patient.anonymized_id)} · ${c.patient.age}${c.patient.sex}</div>
           </div>
         </div>
         ${statusPill(c.case_id)}

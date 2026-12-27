@@ -68,9 +68,9 @@ function renderCaseInfoHTML(c, run) {
   const vitals = Object.entries(p.vitals || {}).map(([k, v]) => `<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join(' · ');
 
   return `
-    <h2>${esc(c.title)}</h2>
-    <div class="row" style="margin-top:6px">
-      <span class="mu sm mono">${esc(p.anonymized_id)} · ${p.age}${p.sex}</span>
+    <h2><span class="mono">${esc(c.case_id)}</span> · ${p.age}${p.sex}</h2>
+    <div class="row" style="margin-top:4px">
+      <span class="mu sm mono">${esc(p.anonymized_id)}</span>
       ${phiOk ? '' : '<span class="pill bd">PHI detected</span>'}
     </div>
     <p><b>Chief complaint:</b> ${esc(p.chief_complaint)}</p>
