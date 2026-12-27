@@ -335,9 +335,11 @@ kbd {
 .card { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
 h3 { font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
 
-/* Evidence & Timeline pages */
-#list { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px; }
-.wrap { max-width: 1120px; margin: 0 auto; }
+/* Evidence, Timeline & Worklist scroll container */
+#list { flex: 1; min-width: 0; overflow: auto; padding: 9px 18px 28px; }
+.list-dock { display: none; align-items: center; margin-bottom: 4px; }
+body.rail-collapsed .list-dock { display: flex; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-top: 10px; }
 .ph { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
 .ph-left { display: flex; align-items: flex-start; gap: 10px; }
 .ph h1 { font-size: 20px; font-weight: 600; }

@@ -145,9 +145,9 @@ export function renderSubpage() {
       </div>` : '';
 
     const html = `
+      <div class="list-dock">${EXPAND_RAIL_BTN}</div>
       <div class="home-shell">
         <div class="home-top-ctrl">
-          ${EXPAND_RAIL_BTN}
           <div class="sp"></div>
           <div class="seg" role="group" aria-label="Case status filter">
             ${[['', 'All'], ['pending', 'Pending'], ['analyzed', 'Analyzed'], ['conflict', 'Conflict']].map(([k, l]) =>
@@ -178,7 +178,7 @@ export function renderSubpage() {
 
   const c = getCase(APP.caseId) || getCase(APP.cases[0]?.case_id);
   if (!c) {
-    $('list').innerHTML = '<div class="wrap"><div class="card empty-state">Select a case from the worklist.</div></div>';
+    $('list').innerHTML = `<div class="list-dock">${EXPAND_RAIL_BTN}</div><div class="wrap"><div class="card empty-state">Select a case from the worklist.</div></div>`;
     return;
   }
   const run = getRun(c.case_id);
@@ -188,7 +188,6 @@ export function renderSubpage() {
     html = `
       <div class="ph">
         <div class="ph-left">
-          ${EXPAND_RAIL_BTN}
           <div>
             <h1>Evidence · <span class="mono">${esc(c.case_id)}</span></h1>
             <div class="mu">${esc(c.patient.anonymized_id)} · ${c.patient.age}${c.patient.sex} · ${esc(c.title)}</div>
@@ -221,7 +220,6 @@ export function renderSubpage() {
     html = `
       <div class="ph">
         <div class="ph-left">
-          ${EXPAND_RAIL_BTN}
           <div>
             <h1>Timeline · <span class="mono">${esc(c.case_id)}</span></h1>
             <div class="mu">${esc(c.patient.anonymized_id)} · ${c.patient.age}${c.patient.sex} · ${esc(c.scenario_tag)}</div>
@@ -247,5 +245,5 @@ export function renderSubpage() {
       </div>`;
   }
 
-  $('list').innerHTML = `<div class="wrap">${html}</div>`;
+  $('list').innerHTML = `<div class="list-dock">${EXPAND_RAIL_BTN}</div><div class="wrap">${html}</div>`;
 }
