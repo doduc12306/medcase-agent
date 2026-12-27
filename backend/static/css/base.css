@@ -81,7 +81,7 @@ button.icon-btn.rail-expand-btn { display: none; }
 body.rail-collapsed button.icon-btn.rail-expand-btn { display: inline-flex; }
 
 /* Sidebar Top Bar: Claude-style [Toggle] Brand ... [Search] */
-.rail-top { padding: 10px 12px 6px; flex: none; }
+.rail-top { padding: 8px 12px 6px; flex: none; }
 .rail-bar { display: flex; align-items: center; gap: 4px; }
 
 button.brand {
@@ -335,10 +335,10 @@ kbd {
 h3 { font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
 
 /* Evidence, Timeline & Worklist scroll container */
-#list { flex: 1; min-width: 0; overflow: auto; padding: 10px 12px 36px; }
-.list-dock { display: none; align-items: center; margin-bottom: 4px; }
+#list { flex: 1; min-width: 0; overflow: auto; padding: 8px 12px 36px; display: flex; flex-direction: column; }
+.list-dock { display: none; align-items: center; margin-bottom: 4px; flex: none; }
 body.rail-collapsed .list-dock { display: flex; }
-.wrap { max-width: 1080px; margin: 0 auto; padding: 14px 12px 0; }
+.wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 14px 12px 0; }
 .ph { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
 .ph-left { display: flex; align-items: flex-start; gap: 10px; }
 .ph h1 { font-size: 20px; font-weight: 600; }
@@ -354,11 +354,12 @@ table.wl { width: 100%; border-collapse: collapse; background: var(--p); border:
 .wl-cases .wl-row:hover td { background: #FAFAFA; }
 .wl-cases tr:last-child td { border-bottom: 0; }
 
-/* Refined centered Worklist home screen (Claude / editorial minimalism) */
+/* Refined vertically centered Worklist home screen (sits comfortably at optical center, slightly below top) */
 .home-shell {
+  width: 100%;
   max-width: 660px;
-  margin: 0 auto;
-  padding: 44px 12px 44px;
+  margin: auto;
+  padding: 64px 12px 24px;
   display: flex;
   flex-direction: column;
   gap: 20px;

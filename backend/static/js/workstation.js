@@ -40,11 +40,9 @@ export function renderExamPage() {
   $('mrep').setAttribute('aria-selected', String(APP.tab === 'rep'));
 
   // Single CTA discipline: before analysis, the single Analyze case CTA lives centered in the active view.
-  // Top bar only shows a quiet secondary Re-analyze button after results exist, or Cancel when running off-Films.
+  // Top bar only shows a quiet refresh icon after results exist, or Cancel when running off-Films.
   $('banalyze').style.display = (run && !APP.running) ? '' : 'none';
-  $('banalyze').className = '';
   $('banalyze').disabled = APP.running;
-  $('banalyze').textContent = 'Re-analyze';
   $('bcancel').style.display = (APP.running && APP.tab !== 'exam') ? '' : 'none';
 
   renderCenterPanel(c, run);

@@ -7,25 +7,26 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(420px, 1fr) 372px;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr);
   background: var(--bg);
 }
 
-/* Single unified top toolbar (aligned 10px 12px left so expand icon stays locked in place) */
+/* Main workspace header — aligned 48px flush with the right inspector tab bar */
 #bar {
-  grid-column: 1 / -1;
+  grid-column: 1;
+  grid-row: 1;
+  height: 48px;
   display: flex;
   gap: 10px;
   align-items: center;
-  padding: 10px 16px 10px 12px;
+  padding: 0 14px 0 12px;
   border-bottom: 1px solid var(--ln);
   background: var(--bg);
-  flex-wrap: wrap;
 }
-.bar-case { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.bar-case { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .bar-case b { font-size: 14px; font-weight: 600; }
 
-.seg { display: flex; background: var(--surface); padding: 3px; border-radius: 10px; gap: 2px; border: 1px solid var(--ln); }
+.seg { display: flex; background: var(--surface); padding: 3px; border-radius: 10px; gap: 2px; border: 1px solid var(--ln); flex: none; }
 .seg button {
   border: 0;
   background: none;
@@ -43,8 +44,10 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   box-shadow: 0 1px 2px rgba(20, 20, 19, .08);
 }
 
-/* Center light workspace (both Films and Record & PDF) */
+/* Center light workspace (both Films and Report) */
 #center {
+  grid-column: 1;
+  grid-row: 2;
   overflow: auto;
   padding: 12px 16px;
   min-height: 0;
@@ -258,8 +261,10 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   line-height: 1.45;
 }
 
-/* Right Light Inspector (AI findings | Case info | Assistant) */
+/* Right Light Inspector (full height — top tabs sit on the exact 48px header baseline) */
 #right {
+  grid-column: 2;
+  grid-row: 1 / -1;
   border-left: 1px solid var(--ln);
   background: #fff;
   color: var(--tx);
@@ -267,7 +272,7 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   flex-direction: column;
   min-height: 0;
 }
-.rtabs { display: flex; border-bottom: 1px solid var(--ln); background: #fff; flex: none; }
+.rtabs { height: 48px; display: flex; align-items: stretch; border-bottom: 1px solid var(--ln); background: #fff; flex: none; }
 .rtabs button {
   flex: 1;
   border: 0;
@@ -275,7 +280,7 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   border-radius: 0;
   background: none;
   color: var(--mu);
-  padding: 10px 6px;
+  padding: 0 6px;
   font-size: 13px;
   font-weight: 500;
 }
@@ -430,6 +435,7 @@ body.fs #pt {
   grid-template-rows: minmax(0, 1fr) !important;
   background: var(--bg);
 }
+body.fs #center { grid-row: 1 / -1; }
 body.fs.fsimg #pt { grid-template-columns: minmax(0, 1fr) !important; }
 body.fs.fsimg #right { display: none; }
 
