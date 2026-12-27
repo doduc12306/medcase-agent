@@ -42,10 +42,16 @@ export function renderFilmStage(c, run) {
     $('viewerCanvas').style.display = 'none';
     $('cmpWrap').style.display = 'none';
     $('labCard').style.display = 'none';
-    $('filmEmpty').style.display = 'block';
+    $('filmEmpty').style.display = 'flex';
+    const studyCount = c?.studies?.length || 0;
     $('filmEmpty').innerHTML = APP.running
-      ? 'Agent is selectively retrieving and analyzing relevant studies…'
-      : 'Click <b>Analyze case</b> to selectively retrieve relevant imaging.';
+      ? `<div class="empty-title">Analyzing ${esc(c.case_id)}…</div>
+         <div class="empty-sub">Selectively retrieving relevant studies and running cross-modal verification.</div>
+         <button type="button" data-act="cancel-run" class="empty-cta">Cancel analysis</button>`
+      : `<div class="empty-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 10.5 11.5 13 15 9.5"/><path d="M7 16h10"/></svg></div>
+         <div class="empty-title">Ready to analyze ${esc(c.case_id)}</div>
+         <div class="empty-sub">${studyCount} indexed studies available. Selective retrieval opens only clinically necessary exams.</div>
+         <button type="button" class="pri empty-cta" data-act="analyze">Analyze case</button>`;
     ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
     return;
   }
@@ -108,8 +114,8 @@ export function renderFilmStage(c, run) {
     ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
     $('cmpWrap').style.display = 'grid';
     $('cmpWrap').innerHTML = `
-      <div class="cmppane"><img src="${paEv.asset_url}" alt="Current PA chest radiograph"><div class="cmplbl">${paEv.evidence_id} · Current PA</div></div>
-      <div class="cmppane"><img src="${priorEv.asset_url}" alt="Prior PA chest radiograph"><div class="cmplbl">${priorEv.evidence_id} · ${esc(priorEv.view)}</div></div>`;
+      <div class="cmppane"><img src="${paEv.asset_url}" alt="Current PA chest radiograph" width="512" height="512"><div class="cmplbl">${paEv.evidence_id} · Current PA</div></div>
+      <div class="cmppane"><img src="${priorEv.asset_url}" alt="Prior PA chest radiograph" width="512" height="512"><div class="cmplbl">${priorEv.evidence_id} · ${esc(priorEv.view)}</div></div>`;
     $('viewerCaption').textContent = `Longitudinal comparison: ${priorEv.finding_summary}`;
     return;
   }

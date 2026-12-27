@@ -133,7 +133,31 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
 }
 .view.empty-bg { background: #fff; border: 1px dashed #cbd5e1; }
 .view canvas { max-width: 100%; max-height: 100%; display: block; touch-action: none; }
-.view .empty { color: var(--mu); text-align: center; padding: 24px; font-size: 13.5px; max-width: 420px; }
+.view .empty {
+  color: var(--mu);
+  text-align: center;
+  padding: 28px 24px;
+  font-size: 13.5px;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.empty-ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--acs);
+  color: var(--ac);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.empty-title { font-size: 16px; font-weight: 600; color: var(--tx); letter-spacing: -0.015em; }
+.empty-sub { font-size: 13px; color: var(--mu); line-height: 1.5; }
+.empty-cta { margin-top: 8px; padding: 8px 20px; border-radius: 99px; font-size: 13.5px; }
 .view:not(.empty-bg) .empty { color: #cbd5e1; }
 .view .labcard { position: absolute; inset: 0; background: #fff; color: var(--tx); padding: 20px; overflow: auto; text-align: left; }
 .view .cmpwrap { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #1e293b; }
@@ -341,7 +365,7 @@ button.ec.sel { border-color: var(--ac); background: var(--ac); color: #fff; }
 .chips button:hover { background: var(--acs); border-color: #cfe0ec; }
 .cform { display: flex; gap: 6px; padding: 0 12px 12px; }
 .cform input { flex: 1; border: 1px solid var(--ln); border-radius: 8px; padding: 7px 10px; background: #fafbfd; color: var(--tx); }
-.cform input:focus { background: #fff; border-color: var(--ac); outline: none; }
+.cform input:focus-visible { background: #fff; border-color: var(--ac); outline: 2px solid rgba(23, 107, 135, .20); outline-offset: 0; }
 
 /* Medical record & sign-off / PDF paper view */
 .rbar {

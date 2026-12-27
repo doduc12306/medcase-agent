@@ -166,8 +166,8 @@ export function renderSubpage() {
           : `${renderGroup('Ready for analysis', pendingList)}${renderGroup('Analyzed cases', reviewedList)}`}
 
         <div class="home-prompt">
-          <input id="wlSearch" type="search" value="${esc(APP.flt.q)}" placeholder="Search cases by ID, symptom, or modality…" aria-label="Search cases">
-          <button type="button" class="home-go" id="wlQuickOpen" title="Open first matching case" ${list.length ? '' : 'disabled'}>
+          <input id="wlSearch" name="worklist_search" type="search" autocomplete="off" value="${esc(APP.flt.q)}" placeholder="Search cases by ID, symptom, or modality…" aria-label="Search cases">
+          <button type="button" class="home-go" id="wlQuickOpen" aria-label="Open first matching case" title="Open first matching case" ${list.length ? '' : 'disabled'}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </button>
         </div>
@@ -210,7 +210,7 @@ export function renderSubpage() {
             <p class="sm">${esc(ev.finding_summary)}</p>
             <dl class="kv sm">
               <dt>Confidence</dt><dd class="mono">${Math.round(ev.confidence * 100)}%</dd>
-              <dt>BiomedCLIP</dt><dd class="mono">${sc ? `${sc.supports_hypothesis ? 'Supports' : 'Normal'} (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(4)})` : 'Structured data'}</dd>
+              <dt>Cross-modal</dt><dd class="mono">${sc ? `${sc.supports_hypothesis ? 'Supports' : sc.relative_margin > -0.015 ? 'Borderline' : 'Normal'} (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(4)})` : 'Structured data'}</dd>
               <dt>ROI box</dt><dd class="mono">${ev.roi ? `[${ev.roi.ymin}, ${ev.roi.xmin}, ${ev.roi.ymax}, ${ev.roi.xmax}]` : 'None'}</dd>
             </dl>
             <div style="margin-top:8px"><button type="button" class="pri" data-open-ev="${c.case_id}:${ev.evidence_id}">View on film</button></div>

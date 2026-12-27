@@ -38,6 +38,7 @@ body {
 button, select, input, textarea { font: inherit; color: inherit; }
 button {
   cursor: pointer;
+  touch-action: manipulation;
   background: var(--p);
   border: 1px solid var(--ln);
   border-radius: 8px;
@@ -122,7 +123,7 @@ button.icon-btn.active, #btnSearchToggle[aria-expanded="true"], #btnFilterToggle
   font-size: 13px;
   background: #f5f7fa;
 }
-#railSearch:focus { background: #fff; border-color: var(--ac); outline: none; }
+#railSearch:focus-visible { background: #fff; border-color: var(--ac); outline: 2px solid rgba(23, 107, 135, .22); outline-offset: 0; }
 
 /* Gemini-style vertical capsule navigation pills */
 .rail-nav {
@@ -450,7 +451,7 @@ button.home-go:hover:not(:disabled) { filter: brightness(1.08); }
   padding: 8px 14px;
   opacity: 0;
   pointer-events: none;
-  transition: .2s;
+  transition: opacity .2s;
   z-index: 20;
 }
 #toast.on { opacity: 1; }

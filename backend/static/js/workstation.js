@@ -39,8 +39,13 @@ export function renderExamPage() {
   $('mexam').setAttribute('aria-selected', String(APP.tab === 'exam'));
   $('mrep').className = APP.tab === 'rep' ? 'on' : '';
   $('mrep').setAttribute('aria-selected', String(APP.tab === 'rep'));
+
+  // On empty Films stage, primary Analyze CTA lives centered inside the film frame (avoid duplicate corner button)
+  const showBarAnalyze = APP.running || Boolean(run) || APP.tab !== 'exam';
+  $('banalyze').style.display = showBarAnalyze ? '' : 'none';
+  $('banalyze').className = run ? '' : 'pri';
   $('banalyze').disabled = APP.running;
-  $('banalyze').textContent = APP.running ? 'Analyzing…' : 'Analyze case';
+  $('banalyze').textContent = APP.running ? 'Analyzing…' : (run ? 'Re-analyze' : 'Analyze case');
   $('bcancel').style.display = APP.running ? '' : 'none';
 
   renderCenterPanel(c, run);
