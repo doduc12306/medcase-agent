@@ -44,14 +44,10 @@ export function renderFilmStage(c, run) {
     $('cmpWrap').style.display = 'none';
     $('labCard').style.display = 'none';
     $('filmEmpty').style.display = 'flex';
-    const studyCount = c?.studies?.length || 0;
     $('filmEmpty').innerHTML = APP.running
       ? `<div class="empty-title">Analyzing ${esc(c.case_id)}…</div>
-         <div class="empty-sub">Selectively retrieving relevant studies and running cross-modal verification.</div>
-         <button type="button" data-act="cancel-run" class="empty-cta">Cancel analysis</button>`
-      : `<div class="empty-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 10.5 11.5 13 15 9.5"/><path d="M7 16h10"/></svg></div>
-         <div class="empty-title">Ready to analyze ${esc(c.case_id)}</div>
-         <div class="empty-sub">${studyCount} indexed studies available. Selective retrieval opens only clinically necessary exams.</div>
+         <button type="button" data-act="cancel-run" class="empty-cta">Cancel</button>`
+      : `<div class="empty-title">${esc(c.case_id)}</div>
          <button type="button" class="pri empty-cta" data-act="analyze">Analyze case</button>`;
     ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
     return;
@@ -65,10 +61,9 @@ export function renderFilmStage(c, run) {
   const canComparePrior = Boolean(paEv && priorEv && paEv.asset_url && priorEv.asset_url);
   if (!canComparePrior) APP.comparePrior = false;
 
-  const skippedCount = run.skipped_study_ids.length;
   $('thumbs').innerHTML = run.evidence.map(ev =>
     `<button type="button" class="etab ${!APP.comparePrior && ev.evidence_id === activeEv.evidence_id ? 'on' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id} · ${esc(ev.modality)} (${esc(ev.view.split('(')[0].trim())})</button>`
-  ).join('') + (skippedCount ? `<span class="etab skip">${skippedCount} skipped</span>` : '');
+  ).join('');
 
   const study = c.studies.find(s => s.study_id === activeEv.study_id);
   const isCT = !APP.comparePrior && activeEv.modality === 'CT';

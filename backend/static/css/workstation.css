@@ -11,13 +11,13 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   background: var(--bg);
 }
 
-/* Single unified top toolbar */
+/* Single unified top toolbar (aligned 10px 12px left so expand icon stays locked in place) */
 #bar {
   grid-column: 1 / -1;
   display: flex;
   gap: 10px;
   align-items: center;
-  padding: 9px 18px;
+  padding: 10px 16px 10px 12px;
   border-bottom: 1px solid var(--ln);
   background: var(--bg);
   flex-wrap: wrap;
@@ -139,39 +139,27 @@ body:not([data-page=workstation]) #pt, body[data-page=workstation] #list { displ
   text-align: center;
   padding: 32px 24px;
   font-size: 13.5px;
-  max-width: 420px;
+  max-width: 360px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
 }
-.empty-ico {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--tx);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-.empty-title { font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 23px; font-weight: 400; color: var(--tx); letter-spacing: -0.02em; }
-.empty-sub { font-size: 13.5px; color: var(--mu); line-height: 1.5; }
-.empty-cta { margin-top: 10px; padding: 9px 22px; border-radius: 10px; font-size: 13.5px; min-width: 168px; }
+.empty-title { font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 400; color: var(--tx); letter-spacing: -0.02em; }
+.empty-cta { padding: 9px 22px; border-radius: 10px; font-size: 13.5px; min-width: 156px; }
 .rec-empty {
-  max-width: 520px;
-  margin: 48px auto;
+  max-width: 440px;
+  margin: 72px auto;
   background: #fff;
   border: 1px solid var(--ln);
   border-radius: 16px;
-  padding: 36px 28px;
+  padding: 40px 28px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  box-shadow: 0 1px 3px rgba(20, 20, 19, .04);
+  gap: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .03);
 }
 .view:not(.empty-bg) .empty { color: #cbd5e1; }
 .view .labcard { position: absolute; inset: 0; background: #fff; color: var(--tx); padding: 20px; overflow: auto; text-align: left; }

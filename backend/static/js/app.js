@@ -33,15 +33,7 @@ function setSearchOpen(open) {
 }
 
 function ensureCaseChatSeed(cid) {
-  const c = getCase(cid);
-  if (c && (!APP.chats[cid] || !APP.chats[cid].length)) {
-    APP.chats[cid] = [{
-      r: 'a',
-      t: `Loaded anonymized case ${c.case_id} (${c.patient.anonymized_id}, ${c.patient.age}${c.patient.sex}).\nChief complaint: ${c.patient.chief_complaint}.\n\nClick “Analyze case” to run on-demand selective retrieval and 2-tier cross-modal verification.`,
-      cites: [],
-      src: 'Clinical workstation',
-    }];
-  }
+  if (cid && !APP.chats[cid]) APP.chats[cid] = [];
 }
 
 function renderActiveView() {

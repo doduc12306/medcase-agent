@@ -67,35 +67,29 @@ function renderCaseInfoHTML(c, run) {
   const detail = getDetail(c.case_id);
   const phiOk = detail?.phi_check?.passed !== false;
   const p = c.patient;
-  const steps = APP.liveSteps[c.case_id] || [];
   const vitals = Object.entries(p.vitals || {}).map(([k, v]) => `<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join(' · ');
 
   return `
     <h2>${esc(c.title)}</h2>
     <div class="row" style="margin-top:6px">
       <span class="mu sm mono">${esc(p.anonymized_id)} · ${p.age}${p.sex}</span>
-      <span class="pill ${phiOk ? 'ok' : 'bd'}">${phiOk ? 'De-identified' : 'PHI detected'}</span>
+      ${phiOk ? '' : '<span class="pill bd">PHI detected</span>'}
     </div>
     <p><b>Chief complaint:</b> ${esc(p.chief_complaint)}</p>
     <p><b>History:</b> ${esc(p.history_of_present_illness)}</p>
     ${vitals ? `<p class="sm">${vitals}</p>` : ''}
     ${(p.risk_factors || []).length ? `<details open><summary>Risk factors</summary><ul style="margin:6px 0 0 18px" class="sm">${p.risk_factors.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
     <details open>
-      <summary>Study manifest (${c.studies.length})</summary>
+      <summary>Studies (${c.studies.length})</summary>
       <div style="margin-top:6px">${c.studies.map(s => {
         const fetched = run?.fetched_study_ids?.includes(s.study_id);
         const skipped = run?.skipped_study_ids?.includes(s.study_id);
         return `<div class="cinfo-row">
           <span><b>${esc(s.modality)}</b> · ${esc(s.view)}</span>
-          <span class="mono" style="color:${fetched ? 'var(--ok)' : skipped ? 'var(--mu)' : 'var(--ac)'}">${fetched ? 'Opened' : skipped ? 'Skipped' : 'Metadata'}</span>
+          <span class="mono" style="color:${fetched ? 'var(--ok)' : 'var(--mu)'}">${fetched ? 'Opened' : skipped ? 'Skipped' : 'Available'}</span>
         </div>`;
       }).join('')}</div>
-    </details>
-    ${steps.length ? `<details ${APP.running ? 'open' : ''}>
-      <summary>Retrieval steps (${steps.length})</summary>
-      <div style="margin-top:8px">${steps.map((st, i) => `<div class="step sm"><b>${i + 1}.</b> ${esc(st)}</div>`).join('')}</div>
-    </details>` : ''}
-    <details><summary>Data provenance</summary><p class="sm mu">${esc(c.provenance_disclosure)}</p></details>`;
+    </details>`;
 }
 
 function buildCaseChips(run, revPicks) {
@@ -146,7 +140,7 @@ export function renderRightPanel(c, run) {
       <div class="pad">${st.map((s, i) => `<div class="step sm"><b>${i + 1}.</b> ${esc(s)}</div>`).join('')}</div>`;
   } else if (!run) {
     html += `<div class="openbar"><span>Awaiting analysis</span><span class="cnt">0</span></div>
-      <div class="pad"><div class="mu sm" style="line-height:1.55">No findings yet. Review <b>Case info</b> or start analysis from the main view to retrieve relevant studies and run cross-modal verification.</div></div>`;
+      <div class="pad"><div class="mu sm">No findings yet.</div></div>`;
   } else {
     const v = run.verification;
     const r = run.report;
@@ -154,16 +148,15 @@ export function renderRightPanel(c, run) {
     html += `<div class="openbar ${v.has_conflict_alert ? 'conflict' : ''}">
       <span>${v.has_conflict_alert ? '⚠ Cross-modal conflict' : '✓ ' + esc(fmtStatus(v.status))}</span>
       <span class="cnt">${(v.consistency_score * 100).toFixed(0)}%</span>
-    </div>
-    <div class="series">Opened ${run.telemetry.studies_fetched}/${run.telemetry.studies_total} studies · ${run.telemetry.studies_skipped} skipped · −${run.telemetry.estimated_token_savings_pct}% tokens · ${(run.telemetry.total_latency_ms / 1000).toFixed(1)} s</div>`;
+    </div>`;
 
     if (v.has_conflict_alert) {
-      html += `<div class="alert"><b>Cross-modal conflict alert</b>${esc(r.conflict_banner_message)}</div>`;
+      html += `<div class="alert"><b>Cross-modal conflict</b>${esc(r.conflict_banner_message)}</div>`;
     } else {
-      html += `<div class="alert ok"><b>Primary assessment (AI draft)</b>${esc(r.primary_diagnosis)}</div>`;
+      html += `<div class="alert ok"><b>Primary impression</b>${esc(r.primary_diagnosis)}</div>`;
     }
 
-    html += `<div class="grp"><span>Evidence &amp; cross-modal check</span><span class="cnt">${run.evidence.length}</span></div>`;
+    html += `<div class="grp"><span>Evidence</span><span class="cnt">${run.evidence.length}</span></div>`;
     for (const ev of run.evidence) {
       const sc = (v.cross_modal_scores || []).find(s => s.evidence_id === ev.evidence_id);
       const st = reviews[ev.evidence_id];
@@ -175,8 +168,8 @@ export function renderRightPanel(c, run) {
             : sc.supports_hypothesis
               ? 'Supports finding'
               : sc.relative_margin > -0.015
-                ? 'Borderline / weak'
-                : 'Normal / refutes') + ` (${sc.relative_margin >= 0 ? '+' : ''}${sc.relative_margin.toFixed(3)})`
+                ? 'Borderline'
+                : 'Normal / refutes')
         : esc(ev.view);
       html += `<div class="si ${st === 'rejected' ? 'rj' : ''}">
         <div>
@@ -192,7 +185,7 @@ export function renderRightPanel(c, run) {
       </div>`;
     }
 
-    html += `<div class="grp"><span>Cited clinical findings</span><span class="cnt">${r.cited_statements.length}</span></div>`;
+    html += `<div class="grp"><span>Findings</span><span class="cnt">${r.cited_statements.length}</span></div>`;
     for (const stmt of r.cited_statements) {
       const btns = stmt.evidence_ids.map(id => `<button type="button" class="ec" data-sel-ev="${id}">${id}</button>`).join('');
       html += `<div class="ev-stmt">${esc(stmt.sentence)} <div style="margin-top:4px">${btns}</div></div>`;
@@ -200,12 +193,12 @@ export function renderRightPanel(c, run) {
 
     if (r.guideline_references?.length) {
       const cleanRefs = r.guideline_references.map(g => String(g).replace(/^[A-Z0-9-]+:\s*/, '').trim());
-      html += `<div class="grp"><span>Clinical references</span><span class="cnt">${cleanRefs.length}</span></div>
+      html += `<div class="grp"><span>References</span><span class="cnt">${cleanRefs.length}</span></div>
         <div class="pad sm mu" style="padding-top:8px;padding-bottom:4px">
           <ul style="margin:0 0 0 16px;display:flex;flex-direction:column;gap:4px">${cleanRefs.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
         </div>`;
     }
-    html += `<div class="pad"><button type="button" class="pri" data-act="tab" data-t="rep" style="width:100%">Review record, sign off &amp; export PDF</button></div>`;
+    html += `<div class="pad"><button type="button" class="pri" data-act="tab" data-t="rep" style="width:100%">Review &amp; sign record</button></div>`;
   }
   $('res').innerHTML = html;
 
@@ -246,7 +239,7 @@ export function startLiveAnalysis(onDone) {
     if (APP.activeES !== es) return;
     const d = JSON.parse(ev.data);
     if (d.event_type === 'step' || d.event_type === 'tool_call' || d.event_type === 'evidence' || d.event_type === 'verification') {
-      APP.liveSteps[cid].push(`[${d.node}] ${d.message}`);
+      APP.liveSteps[cid].push(d.message);
       renderRightPanel(getCase(cid), getRun(cid));
     }
     if (d.event_type === 'done') {
@@ -297,7 +290,7 @@ export async function sendChat(text) {
   chat.push({ r: 'u', t: q, cites: [], src: '' });
 
   if (!run) {
-    chat.push({ r: 'a', t: 'Click “Analyze case” first so the agent retrieves grounded evidence [E1], [E2] before answering follow-up questions.', cites: [], src: 'Safety guard' });
+    chat.push({ r: 'a', t: 'Analyze this case first to ask evidence-grounded questions.', cites: [], src: '' });
     renderRightPanel(getCase(cid), run);
     return;
   }
@@ -334,10 +327,7 @@ export async function sendChat(text) {
     });
     pending.t = res.answer;
     pending.cites = res.cited_evidence_ids || [];
-    const bk = res.backend || '';
-    pending.src = bk && !bk.includes('mock') && !bk.includes('fallback')
-      ? `${bk} · grounded in case evidence`
-      : 'Grounded summary (LLM offline / preview mode)';
+    pending.src = '';
   } catch (err) {
     pending.t = 'Could not answer: ' + err.message;
     pending.src = 'Error';

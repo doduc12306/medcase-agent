@@ -22,12 +22,12 @@ export function getRecordSections(c, run) {
     : 'Attend your scheduled follow-up appointment and seek urgent care for worsening shortness of breath, chest pain, high fever, or coughing up blood.';
 
   const base = [
-    ['clinical', 'Clinical history & vitals',
+    ['clinical', 'Clinical history',
       `${p.age}y ${p.sex} (${p.anonymized_id}). Chief complaint: ${p.chief_complaint}.\n${p.history_of_present_illness}\nVitals: ${Object.entries(p.vitals || {}).map(([k, v]) => `${k} ${v}`).join(', ')}.`],
-    ['evidence', 'Retrieved multi-modal evidence', evLines],
-    ['impression', 'Final impression (editable before sign-off)',
-      run ? run.report.primary_diagnosis : 'Pending AI analysis.'],
-    ['instructions', 'Patient follow-up instructions (included in patient PDF)',
+    ['evidence', 'Imaging & evidence', evLines],
+    ['impression', 'Impression',
+      run ? run.report.primary_diagnosis : 'Pending analysis.'],
+    ['instructions', 'Patient instructions',
       defaultInstructions],
   ];
   return base.map(([k, title, ai]) => ({ k, title, ai, text: ovr[k] ? ovr[k].text : ai, by: ovr[k]?.by || null }));
@@ -36,11 +36,7 @@ export function getRecordSections(c, run) {
 export function buildMedicalRecordHTML(c, run) {
   if (!run) {
     return `<div class="rec-empty">
-      <div class="empty-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
-      <div class="empty-title">${APP.running ? `Drafting record for ${esc(c.case_id)}…` : 'Medical record not drafted yet'}</div>
-      <div class="empty-sub">${APP.running
-        ? 'Selectively retrieving relevant studies and grounding clinical findings.'
-        : `Run imaging analysis for ${esc(c.case_id)} to generate an evidence-grounded draft, physician sign-off gate, and bilingual patient PDF.`}</div>
+      <div class="empty-title">${APP.running ? `Analyzing ${esc(c.case_id)}…` : esc(c.case_id)}</div>
       ${APP.running
         ? ''
         : '<button type="button" class="pri empty-cta" data-act="analyze">Analyze case</button>'}
@@ -75,21 +71,20 @@ export function buildMedicalRecordHTML(c, run) {
     <div id="paper">
       ${pdfReady ? '' : '<div class="wm" aria-hidden="true">Draft</div>'}
       <div style="display:flex;justify-content:space-between;font-size:13px">
-        <span>Thoracic imaging workstation</span>
+        <span>Thoracic imaging report</span>
         <span class="mono">${esc(c.case_id)} · ${esc(c.patient.anonymized_id)}</span>
       </div>
-      <h1>Case-level diagnostic report</h1>
-      <div style="text-align:center;font-size:12.5px;color:#555;margin-bottom:14px">${esc(c.scenario_tag)} · De-identified</div>
+      <h1 style="margin-bottom:16px">Diagnostic report</h1>
 
-      ${conflict ? `<div class="note conflict"><b>Cross-modal conflict alert:</b> ${esc(run.report.conflict_banner_message)}</div>` : ''}
+      ${conflict ? `<div class="note conflict"><b>Cross-modal conflict:</b> ${esc(run.report.conflict_banner_message)}</div>` : ''}
 
       ${secs.map(s => `
         <div class="sec ${picks.has(s.k) ? 'pick' : ''}">
           <h4>${esc(s.title)} ${s.by ? `<span class="tag">${esc(s.by)}</span>` : ''}
             <span class="act noprint">
               <button type="button" data-edit-sec="${s.k}">Edit</button>
-              ${s.by ? `<button type="button" data-restore-sec="${s.k}">Restore AI draft</button>` : ''}
-              <label><input type="checkbox" data-pick-sec="${s.k}" ${picks.has(s.k) ? 'checked' : ''}> Ask AI to revise</label>
+              ${s.by ? `<button type="button" data-restore-sec="${s.k}">Restore</button>` : ''}
+              <label><input type="checkbox" data-pick-sec="${s.k}" ${picks.has(s.k) ? 'checked' : ''}> Revise with AI</label>
             </span>
           </h4>
           ${APP.editing === s.k
@@ -103,34 +98,30 @@ export function buildMedicalRecordHTML(c, run) {
         </div>`).join('')}
 
       <div class="signgate noprint" id="signgate">
-        <h3 style="margin-bottom:10px">Physician verification &amp; sign-off</h3>
+        <h3 style="margin-bottom:10px">Physician sign-off</h3>
         <div class="row" style="margin-bottom:10px">
           <div style="flex:1;min-width:160px">
-            <label for="docNameIn">Physician name</label>
-            <input id="docNameIn" name="doctor_name" value="${esc(APP.draftSign[c.case_id]?.name ?? appr?.doctor_name ?? 'Dr. A. Chan')}" placeholder="e.g., Dr. A. Chan…">
+            <label for="docNameIn">Physician</label>
+            <input id="docNameIn" name="doctor_name" value="${esc(APP.draftSign[c.case_id]?.name ?? appr?.doctor_name ?? 'Dr. A. Chan')}" placeholder="Dr. A. Chan">
           </div>
           <div style="width:160px">
             <label for="docLicIn">License ID</label>
-            <input id="docLicIn" name="doctor_license_id" spellcheck="false" value="${esc(APP.draftSign[c.case_id]?.lic ?? appr?.doctor_license_id ?? 'HKMC-88412')}" placeholder="e.g., HKMC-88412…">
+            <input id="docLicIn" name="doctor_license_id" spellcheck="false" value="${esc(APP.draftSign[c.case_id]?.lic ?? appr?.doctor_license_id ?? 'HKMC-88412')}" placeholder="HKMC-88412">
           </div>
         </div>
         ${conflict ? `
           <div style="margin-bottom:10px">
-            <label for="conflictNoteIn" style="color:#b42318">Conflict resolution note (required to unlock PDF)</label>
-            <textarea id="conflictNoteIn" placeholder="Document clinical adjudication (e.g., Lateral CXR, CT lung window &amp; normal CRP confirm superimposition artifact; no pneumonia)…">${esc(APP.draftSign[c.case_id]?.conflictNote ?? appr?.conflict_resolution_note ?? '')}</textarea>
+            <label for="conflictNoteIn" style="color:#b42318">Conflict resolution note (required)</label>
+            <textarea id="conflictNoteIn" placeholder="Document clinical adjudication for the cross-modal discrepancy…">${esc(APP.draftSign[c.case_id]?.conflictNote ?? appr?.conflict_resolution_note ?? '')}</textarea>
           </div>` : ''}
         <div class="row">
-          <button type="button" class="pri" id="btnSignApprove" ${!run || APP.signing ? 'disabled' : ''}>${APP.signing ? 'Signing…' : (needsResign ? 'Re-sign & update patient PDF' : 'Approve & unlock patient PDF')}</button>
-          <span class="sm" style="color:${pdfReady ? '#0f7a5a' : needsResign ? '#9a6200' : '#5d6b80'}">${pdfReady ? `Signed by ${esc(appr.doctor_name)} (${esc(appr.doctor_license_id)})` : needsResign ? 'Draft edited after sign-off — re-sign to update PDF' : 'Patient PDF stays locked until physician sign-off'}</span>
+          <button type="button" class="pri" id="btnSignApprove" ${!run || APP.signing ? 'disabled' : ''}>${APP.signing ? 'Signing…' : (needsResign ? 'Re-sign & update PDF' : 'Sign & approve')}</button>
+          <span class="sm" style="color:${pdfReady ? 'var(--ok)' : needsResign ? 'var(--wn)' : 'var(--mu)'}">${pdfReady ? `Signed by ${esc(appr.doctor_name)} (${esc(appr.doctor_license_id)})` : needsResign ? 'Draft edited — re-sign to update PDF' : 'Required to export PDF'}</span>
         </div>
         ${APP.signError ? `<div class="field-err" role="alert">${esc(APP.signError)}</div>` : ''}
       </div>
 
-      <div class="note" style="margin-top:14px">
-        ${pdfReady
-          ? `<b>Physician verified:</b> Reviewed and signed off by ${esc(appr.doctor_name)} (${esc(appr.doctor_license_id)}) at ${esc(fmtUtc(appr.approved_at_utc))}.`
-          : '<b>Clinical safety notice:</b> AI-assisted draft. Must be verified and signed off by a licensed physician before clinical action or patient handover.'}
-      </div>
+      ${pdfReady ? `<div class="note" style="margin-top:14px"><b>Verified:</b> Signed by ${esc(appr.doctor_name)} (${esc(appr.doctor_license_id)}) at ${esc(fmtUtc(appr.approved_at_utc))}.</div>` : ''}
     </div>`;
 }
 
