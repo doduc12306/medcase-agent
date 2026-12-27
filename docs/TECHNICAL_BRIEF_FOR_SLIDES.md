@@ -16,6 +16,10 @@ Tài liệu này tổng hợp các thông tin kỹ thuật thực tế đang ch�
 
 ## 2. Luồng xử lý một ca bệnh
 
+![Sơ đồ luồng xử lý chẩn đoán cấp ca bệnh trên máy chủ GPU nội bộ](images/architecture_flow.png)
+
+*Hình 1: Kiến trúc 4 bước từ quét metadata (0 pixel) đến truy xuất chọn lọc, kiểm chứng chéo 2 tầng và cổng bác sĩ ký duyệt.*
+
 1. **Đọc danh mục hồ sơ (metadata):** Hệ thống xem trước thông tin bệnh sử đã ẩn danh và danh sách các cận lâm sàng hiện có (chưa tải pixel ảnh).
 2. **Truy xuất ảnh theo nhu cầu:** Bắt đầu từ ảnh X-quang thẳng (PA). Nếu phát hiện dấu hiệu bất thường hoặc cần đối chiếu thêm, agent mới gọi công cụ mở tiếp đúng phim cần thiết (X-quang nghiêng, phim cũ, lát cắt CT ngực, mô bệnh học hoặc xét nghiệm máu) và bỏ qua các hồ sơ không liên quan (điện tâm đồ cũ, siêu âm bụng/tuyến giáp/thận, X-quang chi).
 3. **Kiểm tra chéo 2 tầng:** Đánh giá độ thống nhất giữa các nguồn bằng chứng đã mở. Nếu các xét nghiệm có độ tin cậy cao hơn (như CT, sinh thiết, X-quang nghiêng, xét nghiệm máu) bác bỏ nghi ngờ ban đầu trên phim X-quang thẳng, hệ thống bật cảnh báo xung đột (`CONFLICTING`).
@@ -31,8 +35,8 @@ Hệ thống dùng 5 model mã nguồn mở chạy cục bộ, kết nối qua *
 | Thành phần | Model | Chức năng cụ thể |
 | :--- | :--- | :--- |
 | Điều phối & tổng hợp báo cáo | **Qwen3-8B** (chạy qua Ollama) | Lập kế hoạch mở thêm phim, viết tóm tắt báo cáo lâm sàng và trả lời câu hỏi ngắn của bác sĩ dựa trên `[E1]–[E3]`. |
-| Đọc ảnh y khoa đa phương thức | **Google MedGemma-1.5-4B-it** (4-bit NF4) | Phân tích X-quang ngực (thẳng, nghiêng, phim cũ), lát cắt CT đã chỉnh cửa sổ và ảnh mô bệnh học H&E; đề xuất vị trí vùng tổn thương. |
-| Sàng lọc X-quang & bản đồ nhiệt | **TorchXRayVision (DenseNet-121) + Grad-CAM** | Tính xác suất các bất thường trên X-quang ngực và xuất bản đồ nhiệt (`Heatmap`) thể hiện vùng mô hình tập trung. |
+| Đọc ảnh y khoa đa phương thức | **Google MedGemma-1.5-4B-it** (`bfloat16` trên L4 24 GB / `4-bit NF4` trên GPU 16 GB) | Phân tích X-quang ngực (thẳng, nghiêng, phim cũ), lát cắt CT đã chỉnh cửa sổ và ảnh mô bệnh học H&E; đề xuất vị trí vùng tổn thương. |
+| Sàng lọc X-quang & bản đồ nhiệt | **TorchXRayVision (DenseNet-121) + Grad-CAM** | Tính xác suất các bất thường trên X-quang ngực thẳng PA (không chạy trên góc nghiêng Lateral để tránh sai lệch miền ảnh) và xuất bản đồ nhiệt (`Heatmap`). |
 | Khoanh viền tổn thương | **MedSAM (ViT-B)** | Tinh chỉnh vùng nghi ngờ thành đường viền tổn thương (`ROI & contour`) trên phim X-quang và đúng lát cắt CT có nốt phổi. |
 | Chấm điểm đối chiếu ảnh–chữ | **Microsoft BiomedCLIP** | Đo độ tương đồng giữa hình ảnh và giả thuyết bệnh so với mô phổi bình thường (chạy trên CPU, không tốn VRAM). |
 
@@ -71,17 +75,35 @@ Toàn bộ ảnh chẩn đoán lấy từ các bộ dữ liệu y khoa công kha
 
 ---
 
-## 6. Nội dung 3 ca demo cho video (3–5 phút)
+## 6. Giao diện thực tế và 3 ca demo cho video (3–5 phút)
+
+### Màn hình danh sách ca (Worklist chuẩn PACS)
+
+![Màn hình danh sách ca bệnh cho bác sĩ](images/ui_worklist.png)
+
+*Hình 2: Giao diện chọn ca ẩn danh cho bác sĩ (`Dr. Adrian Chan`, mã đăng ký `MCHK-88412`). Các ca đang chờ đọc chỉ hiển thị mã ca, tuổi/giới, số cận lâm sàng và lý do khám để tránh lộ chẩn đoán trước khi bác sĩ xem phim.*
+
+### Kịch bản 3 ca demo
 
 1. **`CASE-001` — Viêm phổi thùy dưới phải cấp tính (`SUPPORTED`):**
    - Mở **3/6** hồ sơ (X-quang PA, X-quang nghiêng, phim PA cũ 6 tháng trước), bỏ qua 3 hồ sơ nhiễu (ECG, X-quang bàn chân, siêu âm bụng).
    - Bật chế độ **`Compare prior`** để so sánh song song với phim cũ bình thường, xác nhận tổn thương mới khởi phát cấp tính mà không báo nhầm xung đột.
+
+![Giao diện đọc phim CASE-001 với vùng khoanh ROI và trích dẫn bằng chứng](images/ui_case1_imaging.png)
+
+*Hình 3: Màn hình đọc phim `CASE-001` hiển thị ảnh X-quang NIH Open-i thật, vùng khoanh tổn thương mờ trong suốt (ROI) và bảng kết quả đối chiếu từng nguồn bằng chứng `[E1]`–`[E3]`.*
+
 2. **`CASE-002` — Nốt phổi thùy trên phải / Ung thư biểu mô tuyến (`SUPPORTED`):**
    - Mở **3/6** hồ sơ (X-quang PA → CT ngực LIDC-IDRI thật → sinh thiết H&E LC25000 thật), bỏ qua 3 hồ sơ nhiễu.
    - Kéo thanh trượt lát cắt CT, đổi 3 cửa sổ **Lung / Mediastinal / Bone**, xem vùng khoanh nốt phổi trên đúng mặt phẳng lát cắt và hướng dẫn **Fleischner 2017** được trích dẫn.
+
 3. **`CASE-003` — Nghi viêm phổi do giả ảnh chồng hình (`CONFLICTING`):**
    - X-quang thẳng ban đầu có bóng mờ nghi viêm phổi, nhưng X-quang nghiêng + CT ngực sạch + chỉ số WBC/CRP bình thường đều phủ nhận (mở **4/6**, bỏ qua 2 hồ sơ nhiễu).
    - Hệ thống bật cảnh báo xung đột, khóa nút tải PDF (`HTTP 403`) và yêu cầu bác sĩ điền ghi chú xử lý xung đột mới cho phép ký duyệt và xuất PDF song ngữ kèm mã QR.
+
+![Giao diện cảnh báo xung đột đa phương thức và cổng ký duyệt trên CASE-003](images/ui_case3_conflict.png)
+
+*Hình 4: Màn hình bệnh án & kiểm duyệt `CASE-003` khi phát hiện xung đột giữa phim X-quang thẳng (`E1`) với phim nghiêng (`E2`), CT phổi sạch (`E3`) và xét nghiệm máu bình thường (`E4`). Nút `Download PDF + QR` bị khóa cho đến khi bác sĩ ký xác nhận.*
 
 ---
 
@@ -113,10 +135,19 @@ Toàn bộ ảnh chẩn đoán lấy từ các bộ dữ liệu y khoa công kha
   - *4 ca âm tính giả trên Open-i thật:* 2 ca nốt phổi nhỏ (`uid=15, 51`) và 2 ca tràn dịch kín đáo (`uid=64, 18`) khó quan sát trên X-quang ngực đơn thuần — củng cố lý do lâm sàng cần leo thang sang CT ngực trong Scenario 9.
   - *1 ca dương tính giả trên ca bình thường:* `uid=36` (1/10 ca thường).
   - *5 ca xung đột không kích cờ `CONFLICTING`:* do tổn thương trên phim PA gốc mờ nhẹ nên chưa kích tín hiệu dương tính ban đầu (nhưng vẫn kết luận cuối an toàn là âm tính).
-- **3 biểu đồ PNG sẵn để chèn vào slide** (lưu tại `docs/benchmark_results/`):
-  - `docs/benchmark_results/accuracy_and_retrieval.png`
-  - `docs/benchmark_results/conflict_detection.png`
-  - `docs/benchmark_results/efficiency_savings.png`
+- **Biểu đồ kết quả đánh giá (file ảnh gốc lưu tại `docs/benchmark_results/` để chèn thẳng vào slide):**
+
+![Độ chính xác chẩn đoán và độ đầy đủ truy xuất trên 30 ca](benchmark_results/accuracy_and_retrieval.png)
+
+*Hình 5: So sánh độ chính xác cấp ca bệnh (30 ca và 20 ca NIH Open-i thật) cùng độ đầy đủ truy xuất bằng chứng giữa 3 cấu hình.*
+
+![Tỷ lệ phát hiện xung đột đa phương thức](benchmark_results/conflict_detection.png)
+
+*Hình 6: Khả năng phát hiện xung đột trên 10 ca kiểm thử có kiểm soát (đạt 100% trên các ca có tín hiệu dương tính ở phim PA ban đầu).*
+
+![Hiệu quả truy xuất và tiết kiệm token hình ảnh](benchmark_results/efficiency_savings.png)
+
+*Hình 7: Số cận lâm sàng trung bình cần mở và lượng token hình ảnh sử dụng mỗi ca (tiết kiệm 53.1% so với nạp toàn bộ hồ sơ).*
 
 ---
 
@@ -132,5 +163,5 @@ Toàn bộ ảnh chẩn đoán lấy từ các bộ dữ liệu y khoa công kha
 
 ### Giai đoạn sau (Phase 2 — đưa vào phần Roadmap trên slide)
 - Nhập liệu giọng nói tiếng Quảng Đông / tiếng Anh chạy cục bộ bằng **SenseVoiceSmall** (~254 MB) đặt chung trên máy chủ nội bộ bệnh viện (cần cấu hình chứng chỉ HTTPS nội bộ).
-- Tích hợp trực tiếp với hệ thống PACS / DICOMweb và hồ sơ bệnh án điện tử (FHIR EHR) của bệnh viện, mở rộng sang các vùng giải phẫu khác (não, bụng, cơ xương khớp).
-- Đánh giá lâm sàng thực tế cùng đội ngũ bác sĩ chẩn đoán hình ảnh tại Hồng Kông.
+- Tích hợp trực tiếp với hệ thống PACS / DICOMweb, **Hospital Authority CMS / eHealth (醫健通)** và chuẩn hồ sơ bệnh án điện tử (FHIR EHR), mở rộng sang các vùng giải phẫu khác (não, bụng, cơ xương khớp).
+- Đánh giá lâm sàng thực tế cùng đội ngũ bác sĩ chẩn đoán hình ảnh tại Hồng Kông và đối chiếu khung quản lý phần mềm thiết bị y tế (**MDACS** — Sở Y tế Hồng Kông).

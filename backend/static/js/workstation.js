@@ -150,7 +150,8 @@ export function renderRightPanel(c, run) {
     </div>`;
 
     if (v.has_conflict_alert) {
-      html += `<div class="alert"><b>Cross-modal conflict</b>${esc(r.conflict_banner_message)}</div>`;
+      const msg = String(r.conflict_banner_message || '').replace(/^CONFLICT ALERT:\s*/i, '');
+      html += `<div class="alert"><b>Cross-modal conflict</b>${esc(msg)}</div>`;
     } else {
       html += `<div class="alert ok"><b>Primary impression</b>${esc(r.primary_diagnosis)}</div>`;
     }
@@ -187,7 +188,11 @@ export function renderRightPanel(c, run) {
     html += `<div class="grp"><span>Findings</span><span class="cnt">${r.cited_statements.length}</span></div>`;
     for (const stmt of r.cited_statements) {
       const btns = stmt.evidence_ids.map(id => `<button type="button" class="ec" data-sel-ev="${id}">${id}</button>`).join('');
-      html += `<div class="ev-stmt">${esc(stmt.sentence)} <div style="margin-top:4px">${btns}</div></div>`;
+      const cleanSentence = String(stmt.sentence || '')
+        .replace(/\bPRIOR_CXR\b/g, 'Prior CXR')
+        .replace(/\bPATHOLOGY\b/g, 'Pathology')
+        .replace(/\bLAB\b/g, 'Labs');
+      html += `<div class="ev-stmt">${esc(cleanSentence)} <div style="margin-top:4px">${btns}</div></div>`;
     }
 
     if (r.guideline_references?.length) {

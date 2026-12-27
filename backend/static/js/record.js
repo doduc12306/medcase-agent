@@ -76,7 +76,7 @@ export function buildMedicalRecordHTML(c, run) {
       </div>
       <h1 style="margin-bottom:16px">Diagnostic report</h1>
 
-      ${conflict ? `<div class="note conflict"><b>Cross-modal conflict:</b> ${esc(run.report.conflict_banner_message)}</div>` : ''}
+      ${conflict ? `<div class="note conflict"><b>Cross-modal conflict:</b> ${esc(String(run.report.conflict_banner_message || '').replace(/^CONFLICT ALERT:\s*/i, ''))}</div>` : ''}
 
       ${secs.map(s => `
         <div class="sec ${picks.has(s.k) ? 'pick' : ''}">
