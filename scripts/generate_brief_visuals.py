@@ -27,19 +27,12 @@ EDGE_EXE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 def draw_architecture_diagram(out_path: Path) -> None:
     """Minimalist 4-stage pipeline diagram following sentence-case, zero-filler figure guidelines."""
     plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial", "Helvetica"]
-    fig, ax = plt.subplots(figsize=(13.0, 3.85), dpi=220)
+    fig, ax = plt.subplots(figsize=(13.0, 3.25), dpi=220)
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
     ax.set_xlim(0, 13.0)
-    ax.set_ylim(0, 3.85)
+    ax.set_ylim(0, 3.25)
     ax.axis("off")
-
-    # Subtle title (sentence case, centered)
-    ax.text(
-        6.5, 3.55,
-        "Case-level diagnostic pipeline (on-premise GPU server)",
-        ha="center", va="center", fontsize=12.5, fontweight="bold", color="#171717",
-    )
 
     stages = [
         (
@@ -88,7 +81,7 @@ def draw_architecture_diagram(out_path: Path) -> None:
     box_h = 2.18
     gap = 0.42
     start_x = (13.0 - (4 * box_w + 3 * gap)) / 2
-    y0 = 0.96
+    y0 = 0.88
 
     for idx, (title, bullets, bg, edge, title_col) in enumerate(stages):
         x = start_x + idx * (box_w + gap)
@@ -132,7 +125,7 @@ def draw_architecture_diagram(out_path: Path) -> None:
 
     # Bottom conclusion bar (genuine architectural outcome)
     ax.text(
-        6.5, 0.36,
+        6.5, 0.34,
         "=> Local LAN deployment on 1x 16 GB GPU (11.5 GB peak VRAM); zero patient data leaves the hospital network",
         ha="center", va="center", fontsize=9.2, color="#4A4A4A",
     )
