@@ -15,19 +15,17 @@ from backend.schemas.case import ROIBox
 logger = logging.getLogger(__name__)
 
 
-def _ellipse_contour(roi: ROIBox, num_points: int = 24) -> list[list[float]]:
-    """Generate a smooth normalized lesion boundary polygon [[x, y], ...]."""
+def _ellipse_contour(roi: ROIBox, num_points: int = 32) -> list[list[float]]:
+    """Generate a smooth normalized anatomical lesion boundary polygon [[x, y], ...]."""
     cx = (roi.xmin + roi.xmax) / 2.0
     cy = (roi.ymin + roi.ymax) / 2.0
-    rx = max(0.01, (roi.xmax - roi.xmin) / 2.0 * 0.92)
-    ry = max(0.01, (roi.ymax - roi.ymin) / 2.0 * 0.92)
+    rx = max(0.01, (roi.xmax - roi.xmin) / 2.0 * 0.94)
+    ry = max(0.01, (roi.ymax - roi.ymin) / 2.0 * 0.94)
     pts: list[list[float]] = []
     for i in range(num_points):
         theta = 2.0 * math.pi * i / num_points
-        # Slight organic wobble so contour resembles anatomical margin
-        wobble = 1.0 + 0.05 * math.sin(3.0 * theta) + 0.03 * math.cos(5.0 * theta)
-        x = max(0.0, min(1.0, cx + rx * wobble * math.cos(theta)))
-        y = max(0.0, min(1.0, cy + ry * wobble * math.sin(theta)))
+        x = max(0.0, min(1.0, cx + rx * math.cos(theta)))
+        y = max(0.0, min(1.0, cy + ry * math.sin(theta)))
         pts.append([round(x, 4), round(y, 4)])
     return pts
 

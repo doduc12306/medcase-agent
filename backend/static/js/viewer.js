@@ -217,27 +217,56 @@ export function paintCanvas(c, ev, tempAnn = null) {
     if (APP.roi && ev.roi && roiOnSlice) {
       const r = ev.roi;
       const rx = r.xmin * w, ry = r.ymin * h, rw = (r.xmax - r.xmin) * w, rh = (r.ymax - r.ymin) * h;
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = Math.max(2, w * 0.004) / APP.zoom;
-      ctx.strokeRect(rx, ry, rw, rh);
+      const cx = rx + rw / 2, cy = ry + rh / 2;
+      const isConflict = Boolean(getRun(c.case_id)?.verification?.has_conflict_alert);
+      const strokeCol = isConflict ? 'rgba(251, 191, 36, 0.90)' : 'rgba(56, 189, 248, 0.90)';
+      const fillInner = isConflict ? 'rgba(245, 158, 11, 0.30)' : 'rgba(56, 189, 248, 0.28)';
+      const fillOuter = isConflict ? 'rgba(245, 158, 11, 0.08)' : 'rgba(56, 189, 248, 0.08)';
 
-      if (r.contour && r.contour.length > 2) {
-        ctx.beginPath();
-        ctx.moveTo(r.contour[0][0] * w, r.contour[0][1] * h);
-        for (let i = 1; i < r.contour.length; i++) ctx.lineTo(r.contour[i][0] * w, r.contour[i][1] * h);
+      // Smooth translucent clinical highlight (closed quadratic Bezier spline, zero shaky edges)
+      ctx.save();
+      ctx.beginPath();
+      if (r.contour && r.contour.length > 3) {
+        const pts = r.contour.map(p => [p[0] * w, p[1] * h]);
+        const n = pts.length;
+        const firstMidX = (pts[n - 1][0] + pts[0][0]) / 2;
+        const firstMidY = (pts[n - 1][1] + pts[0][1]) / 2;
+        ctx.moveTo(firstMidX, firstMidY);
+        for (let i = 0; i < n; i++) {
+          const p0 = pts[i];
+          const p1 = pts[(i + 1) % n];
+          ctx.quadraticCurveTo(p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+        }
         ctx.closePath();
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = Math.max(1.8, w * 0.0035) / APP.zoom;
-        ctx.stroke();
+      } else {
+        ctx.ellipse(cx, cy, Math.max(4, rw / 2), Math.max(4, rh / 2), 0, 0, Math.PI * 2);
       }
-      const fs = Math.max(12, Math.round(w * 0.024));
-      ctx.font = `600 ${fs}px Consolas, monospace`;
+      const grad = ctx.createRadialGradient(cx, cy, Math.min(rw, rh) * 0.1, cx, cy, Math.max(rw, rh) * 0.6);
+      grad.addColorStop(0, fillInner);
+      grad.addColorStop(1, fillOuter);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = Math.max(1.6, w * 0.003) / APP.zoom;
+      ctx.stroke();
+      ctx.restore();
+
+      // Compact rounded label pill clamped inside viewport
+      const fs = Math.max(12, Math.round(w * 0.023));
+      ctx.font = `600 ${fs}px "SF Mono", ui-monospace, Menlo, Consolas, monospace`;
       const tag = `${ev.evidence_id}: ${r.label}`;
-      const tw = ctx.measureText(tag).width + 10;
-      ctx.fillStyle = 'rgba(5, 7, 10, 0.84)';
-      ctx.fillRect(rx, Math.max(0, ry - fs - 8), tw, fs + 6);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText(tag, rx + 5, Math.max(fs, ry - 6));
+      const padX = 7;
+      const pillW = ctx.measureText(tag).width + padX * 2;
+      const pillH = fs + 8;
+      const lx = Math.max(6, Math.min(w - pillW - 6, cx - pillW / 2));
+      const ly = Math.max(6, ry - pillH - 6);
+      ctx.fillStyle = 'rgba(11, 15, 20, 0.82)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(lx, ly, pillW, pillH, 6);
+      else ctx.rect(lx, ly, pillW, pillH);
+      ctx.fill();
+      ctx.fillStyle = isConflict ? '#fcd34d' : '#7dd3fc';
+      ctx.fillText(tag, lx + padX, ly + fs + 1);
     }
 
     const key = `${c.case_id}:${ev.study_id}`;

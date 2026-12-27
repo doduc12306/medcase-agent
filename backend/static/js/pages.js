@@ -5,12 +5,14 @@ import {
 } from './state.js';
 
 const ICONS = {
+  worklist: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>`,
   workstation: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 10.5 11.5 13 15 9.5"/><path d="M7 16h10"/></svg>`,
   evidence: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
   timeline: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
 };
 
 export const NAV_ITEMS = [
+  ['worklist',    'Worklist'],
   ['workstation', 'Imaging'],
   ['evidence',    'Evidence'],
   ['timeline',    'Timeline'],
@@ -26,6 +28,7 @@ export function filteredCases() {
   const q = (APP.flt.q || '').toLowerCase();
   return APP.cases.filter(c => {
     if (q && !(c.case_id + ' ' + c.title + ' ' + c.chief_complaint + ' ' + c.scenario_tag).toLowerCase().includes(q)) return false;
+    if (APP.flt.status === 'pending' && getRun(c.case_id)) return false;
     if (APP.flt.status === 'analyzed' && !getRun(c.case_id)) return false;
     if (APP.flt.status === 'conflict' && !getRun(c.case_id)?.verification?.has_conflict_alert) return false;
     return true;
@@ -78,9 +81,74 @@ const EXPAND_RAIL_BTN = `<button type="button" class="icon-btn rail-expand-btn" 
 </button>`;
 
 export function renderSubpage() {
+  if (APP.page === 'worklist') {
+    const list = filteredCases();
+    const html = `
+      <div class="ph">
+        <div class="ph-left">
+          ${EXPAND_RAIL_BTN}
+          <div>
+            <h1>Patient worklist</h1>
+            <div class="mu sm">Select a de-identified thoracic case below to review clinical history and run selective imaging analysis.</div>
+          </div>
+        </div>
+        <div class="row">
+          <input id="wlSearch" type="search" value="${esc(APP.flt.q)}" placeholder="Filter by case ID or symptom…" aria-label="Filter cases" style="padding:6px 12px;border:1px solid var(--ln);border-radius:99px;background:#fff;font-size:13px;width:220px">
+          <div class="seg" role="group" aria-label="Status filter">
+            ${[['', 'All'], ['pending', 'Pending'], ['analyzed', 'Analyzed'], ['conflict', 'Conflict']].map(([k, l]) =>
+              `<button type="button" class="${APP.flt.status === k ? 'on' : ''}" data-rail-flt="${k}">${l}</button>`
+            ).join('')}
+          </div>
+        </div>
+      </div>
+
+      ${!list.length ? '<div class="card empty-state mu">No matching cases found.</div>' : `
+      <table class="wl wl-cases">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Clinical presentation</th>
+            <th>Indexed exams</th>
+            <th>Status</th>
+            <th style="text-align:right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(c => {
+            const detail = getCase(c.case_id);
+            const run = getRun(c.case_id);
+            const mods = detail ? [...new Set(detail.studies.map(s => s.modality))].join(', ') : '';
+            const shortTitle = (c.title || c.case_id).replace(/\s*\([^)]*\)\s*/g, '').trim();
+            return `<tr class="wl-row" data-open-case="${c.case_id}">
+              <td style="white-space:nowrap">
+                <b class="mono">${esc(c.case_id)}</b>
+                <div class="sm mu mono">${esc(detail?.patient?.anonymized_id || '')} · ${c.age}${c.sex}</div>
+              </td>
+              <td>
+                <div style="font-weight:600">${esc(shortTitle)}</div>
+                <div class="sm mu">${esc(c.chief_complaint)}</div>
+                <div class="sm" style="margin-top:4px"><span class="pill">${esc(c.scenario_tag)}</span></div>
+              </td>
+              <td style="white-space:nowrap">
+                <b>${c.total_studies}</b> <span class="mu sm">studies</span>
+                <div class="sm mu">${esc(mods)}</div>
+                ${run ? `<div class="sm" style="color:var(--ok)">Opened ${run.telemetry.studies_fetched}/${run.telemetry.studies_total}</div>` : ''}
+              </td>
+              <td style="white-space:nowrap">${statusPill(c.case_id)}</td>
+              <td style="text-align:right;white-space:nowrap">
+                <button type="button" class="pri" data-open-case="${c.case_id}">${run ? 'Review case' : 'Open case'}</button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`}`;
+    $('list').innerHTML = `<div class="wrap">${html}</div>`;
+    return;
+  }
+
   const c = getCase(APP.caseId) || getCase(APP.cases[0]?.case_id);
   if (!c) {
-    $('list').innerHTML = '<div class="wrap"><div class="card empty-state">Select a case from the sidebar.</div></div>';
+    $('list').innerHTML = '<div class="wrap"><div class="card empty-state">Select a case from the worklist.</div></div>';
     return;
   }
   const run = getRun(c.case_id);

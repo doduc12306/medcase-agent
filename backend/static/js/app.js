@@ -82,6 +82,10 @@ function selectCase(cid, { page = APP.page, tab = null } = {}) {
 
 function goTab(page) {
   if (page !== 'workstation') toggleFull(false);
+  if (page !== 'worklist' && !APP.caseId && APP.cases.length) {
+    APP.caseId = APP.cases[0].case_id;
+    APP.rtab = getRun(APP.caseId) ? 'res' : 'info';
+  }
   APP.page = page;
   renderActiveView();
 }
@@ -114,6 +118,7 @@ async function bootstrap() {
       APP.caseId = APP.cases[0].case_id;
       APP.rtab = getRun(APP.caseId) ? 'res' : 'info';
     }
+    APP.page = 'worklist';
   } catch (e) {
     toast('Failed to load cases: ' + e.message);
   }
@@ -142,9 +147,16 @@ document.addEventListener('click', async e => {
     setProfileOpen(false);
   }
 
+  const openCase = e.target.closest('[data-open-case]');
+  if (openCase) {
+    selectCase(openCase.dataset.openCase, { page: 'workstation', tab: 'exam' });
+    return;
+  }
+
   const pickCase = e.target.closest('[data-select-case]');
   if (pickCase) {
-    selectCase(pickCase.dataset.selectCase);
+    const targetPage = APP.page === 'worklist' ? 'workstation' : APP.page;
+    selectCase(pickCase.dataset.selectCase, { page: targetPage });
     return;
   }
 
@@ -152,6 +164,7 @@ document.addEventListener('click', async e => {
   if (railFlt) {
     APP.flt.status = railFlt.dataset.railFlt;
     renderCaseRailList();
+    if (APP.page === 'worklist') renderSubpage();
     return;
   }
 
@@ -262,7 +275,7 @@ document.addEventListener('click', async e => {
 
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (!act) return;
-  if (act === 'home') { setRailOpen(true); goTab('workstation'); }
+  if (act === 'home') { setRailOpen(true); goTab('worklist'); }
   else if (act === 'toggle-rail') setRailOpen(APP.railCollapsed);
   else if (act === 'toggle-search') setSearchOpen(!APP.searchOpen);
   else if (act === 'toggle-filter') { APP.filterOpen = !APP.filterOpen; renderCaseRailList(); }
@@ -308,9 +321,19 @@ document.addEventListener('change', e => {
 
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'railSearch') {
+  if (t.id === 'railSearch' || t.id === 'wlSearch') {
+    const pos = t.selectionStart ?? t.value.length;
     APP.flt.q = t.value;
+    if (t.id === 'wlSearch' && $('railSearch')) $('railSearch').value = t.value;
+    if (t.id === 'railSearch' && $('wlSearch')) $('wlSearch').value = t.value;
     renderCaseRailList();
+    if (APP.page === 'worklist') {
+      renderSubpage();
+      if (t.id === 'wlSearch') {
+        const el = $('wlSearch');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      }
+    }
   }
   else if (t.id === 'ctSliceInput') { APP.ctSlice = +t.value; renderCenterPanel(getCase(), getRun()); }
   else if (t.id === 'docNameIn' || t.id === 'docLicIn' || t.id === 'conflictNoteIn') {

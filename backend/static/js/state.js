@@ -49,7 +49,7 @@ export const APP = {
   pickedSec: {},
   evReviews: {},       // case_id -> { evidence_id: 'confirmed' | 'rejected' }
   liveSteps: {},
-  page: 'workstation', // workstation | evidence | timeline
+  page: 'worklist',    // worklist | workstation | evidence | timeline
   caseId: null,
   tab: 'exam',
   rtab: 'res',

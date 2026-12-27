@@ -30,6 +30,7 @@ export function renderExamPage() {
   const run = getRun();
 
   $('barCase').innerHTML = `
+    <button type="button" class="back-btn" data-act="home" title="Back to patient worklist">← Worklist</button>
     <b class="mono">${esc(c.case_id)}</b>
     <span class="mu sm">${esc(c.patient.anonymized_id)} · ${c.patient.age}${c.patient.sex}</span>
     ${statusPill(c.case_id)}`;
