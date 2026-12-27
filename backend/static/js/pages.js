@@ -198,7 +198,7 @@ export function renderSubpage() {
       </div>
       ${!run ? `<div class="card empty-state">
         <b>Case ${esc(c.case_id)} has not been analyzed yet.</b>
-        <div class="mu sm" style="margin-top:4px">Run selective retrieval to inspect imaging evidence, BiomedCLIP margins, and lesion ROI boxes.</div>
+        <div class="mu sm" style="margin-top:4px">Run selective retrieval to inspect imaging evidence, cross-modal verification scores, and lesion ROI highlights.</div>
         <div style="margin-top:12px"><button type="button" class="pri" data-act="analyze-here">Open imaging &amp; analyze</button></div>
       </div>` : `
         <div class="grid">${run.evidence.map(ev => {

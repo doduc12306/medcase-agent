@@ -34,6 +34,19 @@ export function getRecordSections(c, run) {
 }
 
 export function buildMedicalRecordHTML(c, run) {
+  if (!run) {
+    return `<div class="rec-empty">
+      <div class="empty-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+      <div class="empty-title">${APP.running ? `Drafting record for ${esc(c.case_id)}…` : 'Medical record not drafted yet'}</div>
+      <div class="empty-sub">${APP.running
+        ? 'Selectively retrieving relevant studies and grounding clinical findings.'
+        : `Run imaging analysis for ${esc(c.case_id)} to generate an evidence-grounded draft, physician sign-off gate, and bilingual patient PDF.`}</div>
+      ${APP.running
+        ? ''
+        : '<button type="button" class="pri empty-cta" data-act="analyze">Analyze case</button>'}
+    </div>`;
+  }
+
   const detail = getDetail(c.case_id);
   const appr = detail?.approval;
   const conflict = run?.verification?.has_conflict_alert;
@@ -46,17 +59,17 @@ export function buildMedicalRecordHTML(c, run) {
 
   return `
     <div class="rbar noprint">
-      <b>Case record &amp; patient handover</b>
+      <b>Case record</b>
       ${statusPill(c.case_id)}
       <span class="sp"></span>
-      <select id="pdfLangSel" aria-label="Patient PDF language" style="padding:5px 8px;border:1px solid var(--ln);border-radius:6px;background:#fff">
-        <option value="bilingual">Patient PDF: English + 廣東話 (HK)</option>
-        <option value="en">Patient PDF: English only</option>
-        <option value="yue-hk">Patient PDF: 廣東話 (Cantonese - HK)</option>
+      <select id="pdfLangSel" aria-label="Patient PDF language">
+        <option value="bilingual">PDF: English + 廣東話 (HK)</option>
+        <option value="en">PDF: English only</option>
+        <option value="yue-hk">PDF: 廣東話 (HK)</option>
       </select>
-      ${!pdfReady && run ? `<button type="button" data-act="jump-sign">${needsResign ? 'Re-sign below ↓' : 'Sign off below ↓'}</button>` : ''}
-      <button type="button" class="pri" id="btnExportPdf" ${pdfReady ? '' : 'disabled'}>Download patient PDF + QR</button>
-      <button type="button" id="btnPrintRecord">Print record</button>
+      ${!pdfReady ? `<button type="button" data-act="jump-sign">${needsResign ? 'Re-sign ↓' : 'Sign off ↓'}</button>` : ''}
+      <button type="button" class="pri" id="btnExportPdf" ${pdfReady ? '' : 'disabled'}>Download PDF + QR</button>
+      <button type="button" id="btnPrintRecord">Print</button>
     </div>
 
     <div id="paper">

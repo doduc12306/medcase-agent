@@ -32,6 +32,7 @@ export function renderFilmStage(c, run) {
   const stageEl = $('stage');
   const viewEl = $('view');
   if (!run || !run.evidence.length) {
+    $('strip').style.display = 'none';
     $('thumbs').innerHTML = '';
     $('slider').innerHTML = '';
     stageEl.classList.remove('has-slider');
@@ -56,6 +57,7 @@ export function renderFilmStage(c, run) {
     return;
   }
 
+  $('strip').style.display = '';
   const activeEv = run.evidence.find(e => e.evidence_id === APP.activeEvId) || run.evidence[0];
   APP.activeEvId = activeEv.evidence_id;
   const paEv = run.evidence.find(e => e.modality === 'CXR' && !e.view.toLowerCase().includes('lateral'));

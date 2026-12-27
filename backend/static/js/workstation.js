@@ -30,7 +30,6 @@ export function renderExamPage() {
   const run = getRun();
 
   $('barCase').innerHTML = `
-    <button type="button" class="back-btn" data-act="home" title="Back to patient worklist">← Worklist</button>
     <b class="mono">${esc(c.case_id)}</b>
     <span class="mu sm">${esc(c.patient.anonymized_id)} · ${c.patient.age}${c.patient.sex}</span>
     ${statusPill(c.case_id)}`;
@@ -40,13 +39,13 @@ export function renderExamPage() {
   $('mrep').className = APP.tab === 'rep' ? 'on' : '';
   $('mrep').setAttribute('aria-selected', String(APP.tab === 'rep'));
 
-  // On empty Films stage, primary Analyze CTA lives centered inside the film frame (avoid duplicate corner button)
-  const showBarAnalyze = APP.running || Boolean(run) || APP.tab !== 'exam';
-  $('banalyze').style.display = showBarAnalyze ? '' : 'none';
-  $('banalyze').className = run ? '' : 'pri';
+  // Single CTA discipline: before analysis, the single Analyze case CTA lives centered in the active view.
+  // Top bar only shows a quiet secondary Re-analyze button after results exist, or Cancel when running off-Films.
+  $('banalyze').style.display = (run && !APP.running) ? '' : 'none';
+  $('banalyze').className = '';
   $('banalyze').disabled = APP.running;
-  $('banalyze').textContent = APP.running ? 'Analyzing…' : (run ? 'Re-analyze' : 'Analyze case');
-  $('bcancel').style.display = APP.running ? '' : 'none';
+  $('banalyze').textContent = 'Re-analyze';
+  $('bcancel').style.display = (APP.running && APP.tab !== 'exam') ? '' : 'none';
 
   renderCenterPanel(c, run);
   renderRightPanel(c, run);
@@ -147,8 +146,7 @@ export function renderRightPanel(c, run) {
       <div class="pad">${st.map((s, i) => `<div class="step sm"><b>${i + 1}.</b> ${esc(s)}</div>`).join('')}</div>`;
   } else if (!run) {
     html += `<div class="openbar"><span>Awaiting analysis</span><span class="cnt">0</span></div>
-      <div class="pad"><div class="mu sm" style="margin-bottom:12px">No imaging retrieved yet. Review <b>Case info</b> or click <b>Analyze case</b> to start selective retrieval.</div>
-      <button type="button" class="pri" data-act="analyze" style="width:100%">Analyze case</button></div>`;
+      <div class="pad"><div class="mu sm" style="line-height:1.55">No findings yet. Review <b>Case info</b> or start analysis from the main view to retrieve relevant studies and run cross-modal verification.</div></div>`;
   } else {
     const v = run.verification;
     const r = run.report;
