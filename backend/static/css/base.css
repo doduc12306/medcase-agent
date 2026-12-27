@@ -292,7 +292,7 @@ button.profile-row:hover, button.profile-row[aria-expanded="true"] { background:
   position: absolute;
   left: 0;
   bottom: calc(100% + 8px);
-  width: 280px;
+  width: 300px;
   z-index: 30;
   background: #fff;
   color: var(--tx);

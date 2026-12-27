@@ -102,11 +102,11 @@ export function buildMedicalRecordHTML(c, run) {
         <div class="row" style="margin-bottom:10px">
           <div style="flex:1;min-width:160px">
             <label for="docNameIn">Physician</label>
-            <input id="docNameIn" name="doctor_name" value="${esc(APP.draftSign[c.case_id]?.name ?? appr?.doctor_name ?? 'Dr. A. Chan')}" placeholder="Dr. A. Chan">
+            <input id="docNameIn" name="doctor_name" value="${esc(APP.draftSign[c.case_id]?.name ?? appr?.doctor_name ?? 'Dr. Adrian Chan')}" placeholder="Dr. Adrian Chan">
           </div>
           <div style="width:160px">
-            <label for="docLicIn">License ID</label>
-            <input id="docLicIn" name="doctor_license_id" spellcheck="false" value="${esc(APP.draftSign[c.case_id]?.lic ?? appr?.doctor_license_id ?? 'HKMC-88412')}" placeholder="HKMC-88412">
+            <label for="docLicIn">MCHK Reg. No.</label>
+            <input id="docLicIn" name="doctor_license_id" spellcheck="false" value="${esc(APP.draftSign[c.case_id]?.lic ?? appr?.doctor_license_id ?? 'MCHK-88412')}" placeholder="MCHK-88412">
           </div>
         </div>
         ${conflict ? `
@@ -131,8 +131,8 @@ export async function signAndApprove({ onRenderCenter, onSigned }) {
   if (!cid || !run || APP.signing) return;
   APP.signError = '';
 
-  const name = $('docNameIn')?.value ?? 'Dr. A. Chan';
-  const lic = $('docLicIn')?.value ?? 'HKMC-88412';
+  const name = $('docNameIn')?.value ?? 'Dr. Adrian Chan';
+  const lic = $('docLicIn')?.value ?? 'MCHK-88412';
   const conflictNote = $('conflictNoteIn') ? $('conflictNoteIn').value : null;
   APP.draftSign[cid] = { name, lic, conflictNote: conflictNote ?? '' };
 
@@ -149,8 +149,8 @@ export async function signAndApprove({ onRenderCenter, onSigned }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        doctor_name: name || 'Dr. A. Chan',
-        doctor_license_id: lic || 'HKMC-88412',
+        doctor_name: name || 'Dr. Adrian Chan',
+        doctor_license_id: lic || 'MCHK-88412',
         clinical_override_impression: overrideImp,
         patient_instructions_override: overrideInst,
         conflict_resolution_note: conflictNote,

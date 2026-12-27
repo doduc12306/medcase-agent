@@ -15,7 +15,7 @@ class PHICheckResult(BaseModel):
 
 class ApprovalRequest(BaseModel):
     doctor_name: str = Field(..., min_length=2, max_length=120)
-    doctor_license_id: str = Field(default="HKMC-DEMO-001", max_length=64)
+    doctor_license_id: str = Field(default="MCHK-DEMO-001", max_length=64)
     clinical_override_impression: str | None = Field(
         default=None,
         max_length=1200,

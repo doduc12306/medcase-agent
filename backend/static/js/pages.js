@@ -114,7 +114,7 @@ function buildHomeCaseRow(c) {
 export function renderSubpage() {
   if (APP.page === 'worklist') {
     const list = filteredCases();
-    const docName = ($('profName')?.textContent || 'Dr. A. Chan').trim();
+    const docName = ($('profName')?.textContent || 'Dr. Adrian Chan').trim();
     const pendingList = list.filter(c => !getRun(c.case_id));
     const reviewedList = list.filter(c => Boolean(getRun(c.case_id)));
 

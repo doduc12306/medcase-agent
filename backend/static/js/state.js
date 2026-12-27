@@ -204,8 +204,8 @@ export function setProfileOpen(open) {
 }
 
 export function syncProfileCard(name, lic) {
-  const cleanName = (name || 'Dr. A. Chan').trim();
-  const cleanLic = (lic || 'HKMC-88412').trim();
+  const cleanName = (name || 'Dr. Adrian Chan').trim();
+  const cleanLic = (lic || 'MCHK-88412').trim();
   const parts = cleanName.replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean);
   const initials = parts.length >= 2
     ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
