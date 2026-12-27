@@ -218,11 +218,14 @@ button.case-item.on { background: var(--pill-bg); }
   font-size: 13px;
   font-weight: 500;
   color: var(--tx);
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ci-demo { font-weight: 400; color: var(--mu); }
+.ci-demo { font-weight: 400; color: var(--mu); font-size: 12.5px; }
 button.case-item.on .ci-title { font-weight: 600; }
 .ci-sub {
   font-size: 12px;
@@ -345,7 +348,10 @@ body.rail-collapsed .list-dock { display: flex; }
 .wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 14px 12px 0; }
 .ph { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
 .ph-left { display: flex; align-items: flex-start; gap: 10px; }
-.ph h1 { font-size: 20px; font-weight: 600; }
+.ph h1 { font-size: 20px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
+.ph-id { font-size: 15px; font-weight: 500; color: var(--mu); }
+.meta-row { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vitals-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .grid .card { margin: 0; }
 .grid p { margin: 8px 0; }

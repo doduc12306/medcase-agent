@@ -62,7 +62,7 @@ export function renderFilmStage(c, run) {
   if (!canComparePrior) APP.comparePrior = false;
 
   $('thumbs').innerHTML = run.evidence.map(ev =>
-    `<button type="button" class="etab ${!APP.comparePrior && ev.evidence_id === activeEv.evidence_id ? 'on' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id} - ${esc(ev.modality)} (${esc(ev.view.split('(')[0].trim())})</button>`
+    `<button type="button" class="etab ${!APP.comparePrior && ev.evidence_id === activeEv.evidence_id ? 'on' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id} ${esc(ev.modality)} (${esc(ev.view.split('(')[0].trim())})</button>`
   ).join('');
 
   const study = c.studies.find(s => s.study_id === activeEv.study_id);
@@ -111,8 +111,8 @@ export function renderFilmStage(c, run) {
     ['cnTL', 'cnTR', 'cnBL', 'cnBR'].forEach(id => { $(id).innerHTML = ''; });
     $('cmpWrap').style.display = 'grid';
     $('cmpWrap').innerHTML = `
-      <div class="cmppane"><img src="${paEv.asset_url}" alt="Current PA chest radiograph" width="512" height="512"><div class="cmplbl">${paEv.evidence_id} - Current PA</div></div>
-      <div class="cmppane"><img src="${priorEv.asset_url}" alt="Prior PA chest radiograph" width="512" height="512"><div class="cmplbl">${priorEv.evidence_id} - ${esc(priorEv.view)}</div></div>`;
+      <div class="cmppane"><img src="${paEv.asset_url}" alt="Current PA chest radiograph" width="512" height="512"><div class="cmplbl">${paEv.evidence_id} Current PA</div></div>
+      <div class="cmppane"><img src="${priorEv.asset_url}" alt="Prior PA chest radiograph" width="512" height="512"><div class="cmplbl">${priorEv.evidence_id} ${esc(priorEv.view)}</div></div>`;
     $('viewerCaption').textContent = `Longitudinal comparison: ${priorEv.finding_summary}`;
     return;
   }
@@ -134,7 +134,7 @@ export function drawActiveEvidence(c, ev) {
     emptyEl.style.display = 'none';
     labEl.style.display = 'block';
     const vals = ev.raw_metrics?.values || {};
-    labEl.innerHTML = `<h3 style="margin-bottom:10px">${esc(ev.evidence_id)} - ${esc(ev.view)}</h3>
+    labEl.innerHTML = `<h3 style="margin-bottom:10px">${esc(ev.evidence_id)} ${esc(ev.view)}</h3>
       <p style="margin-bottom:12px">${esc(ev.finding_summary)}</p>
       <table class="wl"><thead><tr><th>Biomarker</th><th>Result</th></tr></thead><tbody>
       ${Object.entries(vals).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td class="mono">${esc(v)}</td></tr>`).join('')}
@@ -308,9 +308,9 @@ export function paintCanvas(c, ev, tempAnn = null) {
       : (ev.view || '').toLowerCase().includes('lateral')
         ? 'Ant ← → Post'
         : 'R ← → L';
-  $('cnTL').innerHTML = `${esc(c.patient.anonymized_id)}<br>${c.patient.age}${c.patient.sex} - ${esc(c.case_id)}`;
-  $('cnTR').innerHTML = `${esc(ev.modality)} - ${esc(ev.view.split('(')[0].trim())}<br>${orientNote}`;
-  $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}/${ctTotal}${ctSliceNote}` : `${ev.evidence_id} - ${Math.round(ev.confidence * 100)}%`;
+  $('cnTL').innerHTML = `${esc(c.patient.anonymized_id)}<br>${c.patient.age}${c.patient.sex} ${esc(c.case_id)}`;
+  $('cnTR').innerHTML = `${esc(ev.modality)} ${esc(ev.view.split('(')[0].trim())}<br>${orientNote}`;
+  $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}/${ctTotal}${ctSliceNote}` : `${ev.evidence_id} ${Math.round(ev.confidence * 100)}%`;
   $('cnBR').innerHTML = `Zoom ${APP.zoom.toFixed(2)}×${APP.origOnly ? '<br>Original' : ''}`;
 }
 

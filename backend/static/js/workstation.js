@@ -31,7 +31,8 @@ export function renderExamPage() {
 
   $('barCase').innerHTML = `
     <b class="mono">${esc(c.case_id)}</b>
-    <span class="mu sm">${esc(c.patient.anonymized_id)} - ${c.patient.age}${c.patient.sex}</span>
+    <span class="mu sm">${esc(c.patient.anonymized_id)}</span>
+    <span class="mu sm">${c.patient.age}${c.patient.sex}</span>
     ${statusPill(c.case_id)}`;
 
   $('mexam').className = APP.tab === 'exam' ? 'on' : '';
@@ -65,17 +66,17 @@ function renderCaseInfoHTML(c, run) {
   const detail = getDetail(c.case_id);
   const phiOk = detail?.phi_check?.passed !== false;
   const p = c.patient;
-  const vitals = Object.entries(p.vitals || {}).map(([k, v]) => `<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join(' - ');
+  const vitals = Object.entries(p.vitals || {}).map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('');
 
   return `
-    <h2><span class="mono">${esc(c.case_id)}</span> - ${p.age}${p.sex}</h2>
+    <h2><span class="mono">${esc(c.case_id)}</span> <span class="ci-demo">${p.age}${p.sex}</span></h2>
     <div class="row" style="margin-top:4px">
       <span class="mu sm mono">${esc(p.anonymized_id)}</span>
       ${phiOk ? '' : '<span class="pill bd">PHI detected</span>'}
     </div>
     <p><b>Chief complaint:</b> ${esc(p.chief_complaint)}</p>
     <p><b>History:</b> ${esc(p.history_of_present_illness)}</p>
-    ${vitals ? `<p class="sm">${vitals}</p>` : ''}
+    ${vitals ? `<div class="vitals-row sm">${vitals}</div>` : ''}
     ${(p.risk_factors || []).length ? `<details open><summary>Risk factors</summary><ul style="margin:6px 0 0 18px" class="sm">${p.risk_factors.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
     <details open>
       <summary>Studies (${c.studies.length})</summary>
@@ -83,7 +84,7 @@ function renderCaseInfoHTML(c, run) {
         const fetched = run?.fetched_study_ids?.includes(s.study_id);
         const skipped = run?.skipped_study_ids?.includes(s.study_id);
         return `<div class="cinfo-row">
-          <span><b>${esc(s.modality)}</b> - ${esc(s.view)}</span>
+          <span><b>${esc(s.modality)}</b> <span class="mu">${esc(s.view)}</span></span>
           <span class="mono" style="color:${fetched ? 'var(--ok)' : 'var(--mu)'}">${fetched ? 'Opened' : skipped ? 'Skipped' : 'Available'}</span>
         </div>`;
       }).join('')}</div>
@@ -172,7 +173,7 @@ export function renderRightPanel(c, run) {
       html += `<div class="si ${st === 'rejected' ? 'rj' : ''}">
         <div>
           <button type="button" class="ec ${!APP.comparePrior && APP.activeEvId === ev.evidence_id ? 'sel' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id}</button>
-          <b>${esc(ev.modality)}</b> - ${esc(ev.key_pathology)}${st === 'confirmed' ? ' ✓' : ''}
+          <b>${esc(ev.modality)}</b> <span class="mu">${esc(ev.key_pathology)}</span>${st === 'confirmed' ? ' ✓' : ''}
           <div class="sm mu" style="margin-top:2px">${scText}</div>
         </div>
         <div class="mb ${isNeg ? 'neg' : ''}" title="Confidence ${Math.round(ev.confidence * 100)}%"><i style="width:${barW}%"></i></div>

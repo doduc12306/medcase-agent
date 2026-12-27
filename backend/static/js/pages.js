@@ -68,7 +68,7 @@ export function renderCaseRailList() {
     const dot = caseDotMeta(c.case_id);
     return `<button type="button" role="listitem" class="case-item ${active ? 'on' : ''}" data-select-case="${c.case_id}" aria-current="${active ? 'true' : 'false'}" title="${esc(c.case_id + ' — ' + dot.title)}">
       <div class="ci-body">
-        <div class="ci-title"><span class="mono">${esc(c.case_id)}</span> <span class="ci-demo">- ${c.age}${c.sex}</span></div>
+        <div class="ci-title"><span class="mono">${esc(c.case_id)}</span><span class="ci-demo">${c.age}${c.sex}</span></div>
         <div class="ci-sub">${esc(c.chief_complaint)}</div>
       </div>
       <span class="ci-dot ${dot.cls}" aria-label="${esc(dot.title)}"></span>
@@ -171,8 +171,8 @@ export function renderSubpage() {
       <div class="ph">
         <div class="ph-left">
           <div>
-            <h1>Evidence - <span class="mono">${esc(c.case_id)}</span></h1>
-            <div class="mu">${esc(c.patient.anonymized_id)} - ${c.patient.age}${c.patient.sex}</div>
+            <h1>Evidence <span class="ph-id mono">${esc(c.case_id)}</span></h1>
+            <div class="mu meta-row"><span>${esc(c.patient.anonymized_id)}</span><span>${c.patient.age}${c.patient.sex}</span></div>
           </div>
         </div>
         ${statusPill(c.case_id)}
@@ -194,7 +194,7 @@ export function renderSubpage() {
                     : 'Normal / refutes')
             : 'Structured data';
           return `<div class="card">
-            <div class="row"><span class="pill">${ev.evidence_id}</span><b>${esc(ev.modality)} - ${esc(ev.view)}</b><span class="sp"></span>${rev ? `<span class="pill ${rev === 'confirmed' ? 'ok' : 'bd'}">${rev === 'confirmed' ? 'Confirmed' : 'Excluded'}</span>` : `<span class="pill ${ev.finding_polarity === 'positive' ? 'wn' : 'ok'}">${capWord(ev.finding_polarity)}</span>`}</div>
+            <div class="row"><span class="pill">${ev.evidence_id}</span><b>${esc(ev.modality)}</b><span class="mu sm">${esc(ev.view)}</span><span class="sp"></span>${rev ? `<span class="pill ${rev === 'confirmed' ? 'ok' : 'bd'}">${rev === 'confirmed' ? 'Confirmed' : 'Excluded'}</span>` : `<span class="pill ${ev.finding_polarity === 'positive' ? 'wn' : 'ok'}">${capWord(ev.finding_polarity)}</span>`}</div>
             ${ev.asset_url ? `<img src="${ev.asset_url}" alt="${esc(ev.modality + ' ' + ev.view)}" width="320" height="190" loading="lazy" style="width:100%;height:190px;object-fit:contain;background:#000;border-radius:6px;margin:8px 0">` : ''}
             <p class="sm">${esc(ev.finding_summary)}</p>
             <dl class="kv sm">
@@ -210,8 +210,8 @@ export function renderSubpage() {
       <div class="ph">
         <div class="ph-left">
           <div>
-            <h1>Timeline - <span class="mono">${esc(c.case_id)}</span></h1>
-            <div class="mu">${esc(c.patient.anonymized_id)} - ${c.patient.age}${c.patient.sex}</div>
+            <h1>Timeline <span class="ph-id mono">${esc(c.case_id)}</span></h1>
+            <div class="mu meta-row"><span>${esc(c.patient.anonymized_id)}</span><span>${c.patient.age}${c.patient.sex}</span></div>
           </div>
         </div>
         ${statusPill(c.case_id)}

@@ -250,7 +250,7 @@ document.addEventListener('click', async e => {
   const applyProp = e.target.closest('[data-apply-prop]');
   if (applyProp) {
     const k = applyProp.dataset.applyProp;
-    APP.overrides[APP.caseId][k] = { text: APP.proposals[APP.caseId][k], by: 'AI revised - physician accepted' };
+    APP.overrides[APP.caseId][k] = { text: APP.proposals[APP.caseId][k], by: 'AI revised (accepted)' };
     if (getDetail(APP.caseId)?.approval?.approved && (k === 'impression' || k === 'instructions')) {
       APP.dirtyAfterSign[APP.caseId] = true;
     }
