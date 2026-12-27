@@ -80,69 +80,99 @@ const EXPAND_RAIL_BTN = `<button type="button" class="icon-btn rail-expand-btn" 
   </svg>
 </button>`;
 
+function greetingPrefix() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function caseCardIcon(c, run) {
+  if (run?.verification?.has_conflict_alert) {
+    return { cls: 'warn', svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>` };
+  }
+  if (run) {
+    return { cls: 'ok', svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>` };
+  }
+  const tag = (c.scenario_tag || '').toLowerCase();
+  if (tag.includes('conflict')) {
+    return { cls: 'rose', svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>` };
+  }
+  if (tag.includes('ct') || tag.includes('pathology') || tag.includes('multi-modal')) {
+    return { cls: 'violet', svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>` };
+  }
+  return { cls: 'sky', svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 10.5 11.5 13 15 9.5"/><path d="M7 16h10"/></svg>` };
+}
+
+function buildHomeCaseCard(c) {
+  const detail = getCase(c.case_id);
+  const run = getRun(c.case_id);
+  const ico = caseCardIcon(c, run);
+  const shortTitle = (c.title || c.case_id).replace(/\s*\([^)]*\)\s*/g, '').trim();
+  const mods = detail ? [...new Set(detail.studies.map(s => s.modality))].slice(0, 4).join(' · ') : '';
+  const metaLine = run
+    ? `Opened ${run.telemetry.studies_fetched}/${run.telemetry.studies_total} studies · ${run.telemetry.estimated_token_savings_pct}% tokens saved`
+    : `${c.total_studies} indexed studies (${mods})`;
+
+  return `<button type="button" class="home-card" data-open-case="${c.case_id}">
+    <span class="hc-ico ${ico.cls}">${ico.svg}</span>
+    <span class="hc-body">
+      <span class="hc-title">${esc(shortTitle)} <span class="mono hc-id">${esc(c.case_id)}</span></span>
+      <span class="hc-desc">${esc(c.chief_complaint)}</span>
+      <span class="hc-meta">${esc(detail?.patient?.anonymized_id || '')} · ${c.age}${c.sex} · ${esc(metaLine)}</span>
+    </span>
+    <span class="hc-right">
+      ${statusPill(c.case_id)}
+      <span class="hc-act">${run ? 'Review' : 'Open'}</span>
+    </span>
+  </button>`;
+}
+
 export function renderSubpage() {
   if (APP.page === 'worklist') {
     const list = filteredCases();
-    const html = `
-      <div class="ph">
-        <div class="ph-left">
-          ${EXPAND_RAIL_BTN}
-          <div>
-            <h1>Patient worklist</h1>
-            <div class="mu sm">Select a de-identified thoracic case below to review clinical history and run selective imaging analysis.</div>
-          </div>
+    const docName = ($('profName')?.textContent || 'Dr. A. Chan').trim();
+    const pendingList = list.filter(c => !getRun(c.case_id));
+    const reviewedList = list.filter(c => Boolean(getRun(c.case_id)));
+
+    const renderGroup = (title, items) => items.length ? `
+      <div class="home-sec">
+        <div class="home-sec-head">
+          <span>${title}</span>
+          <span class="mu sm">${items.length}</span>
         </div>
-        <div class="row">
-          <input id="wlSearch" type="search" value="${esc(APP.flt.q)}" placeholder="Filter by case ID or symptom…" aria-label="Filter cases" style="padding:6px 12px;border:1px solid var(--ln);border-radius:99px;background:#fff;font-size:13px;width:220px">
-          <div class="seg" role="group" aria-label="Status filter">
+        <div class="home-stack">${items.map(buildHomeCaseCard).join('')}</div>
+      </div>` : '';
+
+    const html = `
+      <div class="home-shell">
+        <div class="home-top-ctrl">
+          ${EXPAND_RAIL_BTN}
+          <div class="sp"></div>
+          <div class="seg" role="group" aria-label="Case status filter">
             ${[['', 'All'], ['pending', 'Pending'], ['analyzed', 'Analyzed'], ['conflict', 'Conflict']].map(([k, l]) =>
               `<button type="button" class="${APP.flt.status === k ? 'on' : ''}" data-rail-flt="${k}">${l}</button>`
             ).join('')}
           </div>
         </div>
-      </div>
 
-      ${!list.length ? '<div class="card empty-state mu">No matching cases found.</div>' : `
-      <table class="wl wl-cases">
-        <thead>
-          <tr>
-            <th>Case</th>
-            <th>Clinical presentation</th>
-            <th>Indexed exams</th>
-            <th>Status</th>
-            <th style="text-align:right">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${list.map(c => {
-            const detail = getCase(c.case_id);
-            const run = getRun(c.case_id);
-            const mods = detail ? [...new Set(detail.studies.map(s => s.modality))].join(', ') : '';
-            const shortTitle = (c.title || c.case_id).replace(/\s*\([^)]*\)\s*/g, '').trim();
-            return `<tr class="wl-row" data-open-case="${c.case_id}">
-              <td style="white-space:nowrap">
-                <b class="mono">${esc(c.case_id)}</b>
-                <div class="sm mu mono">${esc(detail?.patient?.anonymized_id || '')} · ${c.age}${c.sex}</div>
-              </td>
-              <td>
-                <div style="font-weight:600">${esc(shortTitle)}</div>
-                <div class="sm mu">${esc(c.chief_complaint)}</div>
-                <div class="sm" style="margin-top:4px"><span class="pill">${esc(c.scenario_tag)}</span></div>
-              </td>
-              <td style="white-space:nowrap">
-                <b>${c.total_studies}</b> <span class="mu sm">studies</span>
-                <div class="sm mu">${esc(mods)}</div>
-                ${run ? `<div class="sm" style="color:var(--ok)">Opened ${run.telemetry.studies_fetched}/${run.telemetry.studies_total}</div>` : ''}
-              </td>
-              <td style="white-space:nowrap">${statusPill(c.case_id)}</td>
-              <td style="text-align:right;white-space:nowrap">
-                <button type="button" class="pri" data-open-case="${c.case_id}">${run ? 'Review case' : 'Open case'}</button>
-              </td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table>`}`;
-    $('list').innerHTML = `<div class="wrap">${html}</div>`;
+        <div class="home-hero">
+          <h1>${greetingPrefix()}, ${esc(docName)}</h1>
+          <p class="mu">Select a de-identified thoracic case below to inspect history and run selective imaging analysis.</p>
+        </div>
+
+        ${!list.length
+          ? '<div class="home-empty mu">No matching cases found.</div>'
+          : `${renderGroup('Ready for analysis', pendingList)}${renderGroup('Analyzed cases', reviewedList)}`}
+
+        <div class="home-prompt">
+          <input id="wlSearch" type="search" value="${esc(APP.flt.q)}" placeholder="Search cases by ID, symptom, or modality…" aria-label="Search cases">
+          <button type="button" class="home-go" id="wlQuickOpen" title="Open first matching case" ${list.length ? '' : 'disabled'}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
+      </div>`;
+    $('list').innerHTML = html;
     return;
   }
 

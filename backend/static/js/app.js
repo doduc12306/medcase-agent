@@ -3,7 +3,7 @@ import {
   $, APP, apiJson, getCase, getDetail, getRun,
   resetViewTransform, setProfileOpen, toast,
 } from './state.js';
-import { renderCaseRailList, renderNav, renderSubpage } from './pages.js';
+import { filteredCases, renderCaseRailList, renderNav, renderSubpage } from './pages.js';
 import { initCanvasInteraction, paintCanvas } from './viewer.js';
 import { signAndApprove } from './record.js';
 import {
@@ -145,6 +145,12 @@ document.addEventListener('click', async e => {
   }
   if (!$('profilePop').hidden && !e.target.closest('.profile-wrap')) {
     setProfileOpen(false);
+  }
+
+  if (e.target.closest('#wlQuickOpen')) {
+    const first = filteredCases()[0];
+    if (first) selectCase(first.case_id, { page: 'workstation', tab: 'exam' });
+    return;
   }
 
   const openCase = e.target.closest('[data-open-case]');
@@ -354,6 +360,11 @@ window.addEventListener('beforeunload', e => {
 
 document.addEventListener('keydown', e => {
   if (e.target.id === 'railSearch' && e.key === 'Escape') { setSearchOpen(false); return; }
+  if (e.target.id === 'wlSearch' && e.key === 'Enter') {
+    const first = filteredCases()[0];
+    if (first) selectCase(first.case_id, { page: 'workstation', tab: 'exam' });
+    return;
+  }
   if (e.target.id === 'cin' && e.key === 'Enter') { sendChat(); return; }
   if (e.target.id === 'secEditor' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     document.querySelector('[data-save-sec]')?.click();
