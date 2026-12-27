@@ -1,6 +1,6 @@
 /* Medical record A4 paper view, physician edits, sign-off approval gate, and PDF export */
 import {
-  $, APP, apiJson, esc, fmtUtc, getCase, getDetail, getRun,
+  $, APP, apiJson, esc, fmtModality, fmtUtc, getCase, getDetail, getRun,
   statusPill, syncProfileCard, toast,
 } from './state.js';
 
@@ -13,7 +13,7 @@ export function getRecordSections(c, run) {
     ? run.evidence.map(e => {
         const rev = reviews[e.evidence_id];
         const tag = rev === 'confirmed' ? ' [Confirmed by physician]' : rev === 'rejected' ? ' [Excluded by physician]' : '';
-        return `[${e.evidence_id}] ${e.modality} (${e.view}): ${e.finding_summary}${tag}`;
+        return `[${e.evidence_id}] ${fmtModality(e.modality)} (${e.view}): ${e.finding_summary}${tag}`;
       }).join('\n')
     : 'Run analysis to retrieve grounded evidence.';
 
@@ -63,7 +63,7 @@ export function buildMedicalRecordHTML(c, run) {
         <option value="en">PDF: English only</option>
         <option value="yue-hk">PDF: 廣東話 (HK)</option>
       </select>
-      ${!pdfReady ? `<button type="button" data-act="jump-sign">${needsResign ? 'Re-sign ↓' : 'Sign off ↓'}</button>` : ''}
+      ${!pdfReady ? `<button type="button" data-act="jump-sign">${needsResign ? 'Re-sign' : 'Sign off'}</button>` : ''}
       <button type="button" class="pri" id="btnExportPdf" ${pdfReady ? '' : 'disabled'}>Download PDF + QR</button>
       <button type="button" id="btnPrintRecord">Print</button>
     </div>
@@ -116,7 +116,7 @@ export function buildMedicalRecordHTML(c, run) {
           </div>` : ''}
         <div class="row">
           <button type="button" class="pri" id="btnSignApprove" ${!run || APP.signing ? 'disabled' : ''}>${APP.signing ? 'Signing…' : (needsResign ? 'Re-sign & update PDF' : 'Sign & approve')}</button>
-          <span class="sm" style="color:${pdfReady ? 'var(--ok)' : needsResign ? 'var(--wn)' : 'var(--mu)'}">${pdfReady ? `Signed by ${esc(appr.doctor_name)} (${esc(appr.doctor_license_id)})` : needsResign ? 'Draft edited — re-sign to update PDF' : 'Required to export PDF'}</span>
+          <span class="sm" style="color:${pdfReady ? 'var(--ok)' : needsResign ? 'var(--wn)' : 'var(--mu)'}">${pdfReady ? `Signed by ${esc(appr.doctor_name)} (${esc(appr.doctor_license_id)})` : needsResign ? 'Draft edited. Re-sign to update PDF.' : 'Required to export PDF'}</span>
         </div>
         ${APP.signError ? `<div class="field-err" role="alert">${esc(APP.signError)}</div>` : ''}
       </div>
@@ -163,7 +163,7 @@ export async function signAndApprove({ onRenderCenter, onSigned }) {
     delete APP.draftSign[cid];
     syncProfileCard(rec.doctor_name, rec.doctor_license_id);
     APP.audits[cid] = await apiJson(`/api/cases/${cid}/audit`);
-    toast('Signed off — patient PDF unlocked.');
+    toast('Signed off. Patient PDF unlocked.');
     APP.signing = false;
     onSigned();
   } catch (err) {

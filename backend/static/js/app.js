@@ -231,7 +231,7 @@ document.addEventListener('click', async e => {
     }
     APP.editing = null;
     renderActiveView();
-    toast(APP.dirtyAfterSign[APP.caseId] ? 'Draft updated — re-sign to update patient PDF.' : 'Draft edit saved.');
+    toast(APP.dirtyAfterSign[APP.caseId] ? 'Draft updated. Re-sign to update patient PDF.' : 'Draft edit saved.');
     return;
   }
 

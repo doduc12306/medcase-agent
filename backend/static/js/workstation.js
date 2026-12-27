@@ -1,6 +1,6 @@
 /* Streamlined 2-pane imaging workspace: unified bar, film/record center, and 3-tab right inspector */
 import {
-  $, APP, apiJson, esc, fmtStatus, getCase, getDetail, getRun, renderMd, statusPill, toast,
+  $, APP, apiJson, esc, fmtModality, fmtStatus, getCase, getDetail, getRun, renderMd, statusPill, toast,
 } from './state.js';
 import { prefetchEvidenceImages, renderFilmStage } from './viewer.js';
 import { buildMedicalRecordHTML, getRecordSections } from './record.js';
@@ -8,7 +8,7 @@ import { buildMedicalRecordHTML, getRecordSections } from './record.js';
 export function toggleFull(on = !document.body.classList.contains('fs')) {
   document.body.classList.toggle('fs', on);
   if (!on) document.body.classList.remove('fsimg');
-  $('fsbtn').textContent = on ? '✕ Exit (Esc)' : '⛶ Full screen';
+  $('fsbtn').textContent = on ? 'Exit (Esc)' : 'Full screen';
   $('fspanel').textContent = document.body.classList.contains('fsimg') ? 'Show inspector' : 'Films only';
   $('fspanel').style.display = on ? '' : 'none';
 }
@@ -66,7 +66,7 @@ function renderCaseInfoHTML(c, run) {
   const detail = getDetail(c.case_id);
   const phiOk = detail?.phi_check?.passed !== false;
   const p = c.patient;
-  const vitals = Object.entries(p.vitals || {}).map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('');
+  const vitals = Object.entries(p.vitals || {}).map(([k, v]) => `<span><span class="lbl">${esc(k)}</span> ${esc(v)}</span>`).join('');
 
   return `
     <h2><span class="mono">${esc(c.case_id)}</span> <span class="ci-demo">${p.age}${p.sex}</span></h2>
@@ -74,8 +74,8 @@ function renderCaseInfoHTML(c, run) {
       <span class="mu sm mono">${esc(p.anonymized_id)}</span>
       ${phiOk ? '' : '<span class="pill bd">PHI detected</span>'}
     </div>
-    <p><b>Chief complaint:</b> ${esc(p.chief_complaint)}</p>
-    <p><b>History:</b> ${esc(p.history_of_present_illness)}</p>
+    <p><span class="lbl">Chief complaint:</span> ${esc(p.chief_complaint)}</p>
+    <p><span class="lbl">History:</span> ${esc(p.history_of_present_illness)}</p>
     ${vitals ? `<div class="vitals-row sm">${vitals}</div>` : ''}
     ${(p.risk_factors || []).length ? `<details open><summary>Risk factors</summary><ul style="margin:6px 0 0 18px" class="sm">${p.risk_factors.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
     <details open>
@@ -84,7 +84,7 @@ function renderCaseInfoHTML(c, run) {
         const fetched = run?.fetched_study_ids?.includes(s.study_id);
         const skipped = run?.skipped_study_ids?.includes(s.study_id);
         return `<div class="cinfo-row">
-          <span><b>${esc(s.modality)}</b> <span class="mu">${esc(s.view)}</span></span>
+          <span><span class="lbl">${esc(fmtModality(s.modality))}</span> <span class="mu">${esc(s.view)}</span></span>
           <span class="mono" style="color:${fetched ? 'var(--ok)' : 'var(--mu)'}">${fetched ? 'Opened' : skipped ? 'Skipped' : 'Available'}</span>
         </div>`;
       }).join('')}</div>
@@ -145,7 +145,7 @@ export function renderRightPanel(c, run) {
     const r = run.report;
     const reviews = APP.evReviews[c.case_id] || {};
     html += `<div class="openbar ${v.has_conflict_alert ? 'conflict' : ''}">
-      <span>${v.has_conflict_alert ? '⚠ Cross-modal conflict' : '✓ ' + esc(fmtStatus(v.status))}</span>
+      <span>${v.has_conflict_alert ? 'Cross-modal conflict' : esc(fmtStatus(v.status))}</span>
       <span class="cnt">${(v.consistency_score * 100).toFixed(0)}%</span>
     </div>`;
 
@@ -173,7 +173,7 @@ export function renderRightPanel(c, run) {
       html += `<div class="si ${st === 'rejected' ? 'rj' : ''}">
         <div>
           <button type="button" class="ec ${!APP.comparePrior && APP.activeEvId === ev.evidence_id ? 'sel' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id}</button>
-          <b>${esc(ev.modality)}</b> <span class="mu">${esc(ev.key_pathology)}</span>${st === 'confirmed' ? ' ✓' : ''}
+          <span class="lbl">${esc(fmtModality(ev.modality))}</span> <span class="mu">${esc(ev.key_pathology)}</span>${st === 'confirmed' ? ' ✓' : ''}
           <div class="sm mu" style="margin-top:2px">${scText}</div>
         </div>
         <div class="mb ${isNeg ? 'neg' : ''}" title="Confidence ${Math.round(ev.confidence * 100)}%"><i style="width:${barW}%"></i></div>

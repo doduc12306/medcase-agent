@@ -110,10 +110,40 @@ export function getRun(cid = APP.caseId) { return APP.runs[cid] || null; }
 export function fmtStatus(s) {
   const m = {
     SUPPORTED: 'Supported',
-    CONFLICTING: 'Conflict alert',
+    CONFLICTING: 'Conflict',
     INSUFFICIENT_EVIDENCE: 'Insufficient evidence',
   };
   return m[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
+}
+
+const MODALITY_LABELS = {
+  CXR: 'CXR',
+  CT: 'CT',
+  ECG: 'ECG',
+  PRIOR_CXR: 'Prior CXR',
+  PATHOLOGY: 'Pathology',
+  LAB: 'Labs',
+  FOOT_XR: 'Foot X-ray',
+  KNEE_XR: 'Knee X-ray',
+  ABD_US: 'Abdominal US',
+  THYROID_US: 'Thyroid US',
+  RENAL_US: 'Renal US',
+};
+
+export function fmtModality(m) {
+  if (!m) return '';
+  if (MODALITY_LABELS[m]) return MODALITY_LABELS[m];
+  return String(m).replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase());
+}
+
+export function fmtFilmTab(ev) {
+  const mod = fmtModality(ev.modality);
+  const rawView = (ev.view || '').split('(')[0].trim();
+  if (!rawView || ev.modality === 'PRIOR_CXR' || ev.modality === 'PATHOLOGY' || ev.modality === 'LAB') {
+    return `${ev.evidence_id} ${mod}`;
+  }
+  const shortView = rawView.replace(/^PA Frontal$/i, 'PA').replace(/^Axial Chest$/i, 'Chest');
+  return `${ev.evidence_id} ${mod} ${shortView}`;
 }
 
 export function capWord(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
@@ -138,20 +168,20 @@ export function fmtAuditAction(a) {
 export function statusPill(cid) {
   const run = getRun(cid);
   const appr = getDetail(cid)?.approval;
-  if (appr?.approved && APP.dirtyAfterSign[cid]) return '<span class="pill wn">Edited — re-sign</span>';
-  if (appr?.approved) return '<span class="pill ok">✓ Approved</span>';
+  if (appr?.approved && APP.dirtyAfterSign[cid]) return '<span class="pill wn">Re-sign needed</span>';
+  if (appr?.approved) return '<span class="pill ok">Approved</span>';
   if (!run) return '<span class="pill">Pending</span>';
-  if (run.verification.has_conflict_alert) return '<span class="pill bd">⚠ Conflict</span>';
-  return `<span class="pill ok">✓ ${esc(fmtStatus(run.verification.status))}</span>`;
+  if (run.verification.has_conflict_alert) return '<span class="pill bd">Conflict</span>';
+  return `<span class="pill ok">${esc(fmtStatus(run.verification.status))}</span>`;
 }
 
 export function caseDotMeta(cid) {
   const run = getRun(cid);
   const appr = getDetail(cid)?.approval;
-  if (appr?.approved && APP.dirtyAfterSign[cid]) return { cls: 'wn', title: 'Edited — re-sign required' };
+  if (appr?.approved && APP.dirtyAfterSign[cid]) return { cls: 'wn', title: 'Re-sign needed' };
   if (appr?.approved) return { cls: 'ok', title: 'Approved by physician' };
   if (!run) return { cls: '', title: 'Pending analysis' };
-  if (run.verification.has_conflict_alert) return { cls: 'bd', title: 'Cross-modal conflict alert' };
+  if (run.verification.has_conflict_alert) return { cls: 'bd', title: 'Cross-modal conflict' };
   return { cls: 'ok', title: fmtStatus(run.verification.status) };
 }
 

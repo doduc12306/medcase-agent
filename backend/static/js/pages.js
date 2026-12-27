@@ -1,18 +1,16 @@
 /* Gemini-style sidebar navigation pills, minimalist case list, and case-bound Evidence & Timeline views */
 import {
-  $, APP, capWord, caseDotMeta, esc, fmtAuditAction, fmtUtc,
+  $, APP, capWord, caseDotMeta, esc, fmtAuditAction, fmtModality, fmtUtc,
   getCase, getRun, statusPill,
 } from './state.js';
 
 const ICONS = {
-  worklist: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>`,
-  workstation: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 10.5 11.5 13 15 9.5"/><path d="M7 16h10"/></svg>`,
-  evidence: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
-  timeline: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  workstation: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 10.5 11.5 13 15 9.5"/><path d="M7 16h10"/></svg>`,
+  evidence: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+  timeline: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
 };
 
 export const NAV_ITEMS = [
-  ['worklist',    'Worklist'],
   ['workstation', 'Imaging'],
   ['evidence',    'Evidence'],
   ['timeline',    'Timeline'],
@@ -66,7 +64,7 @@ export function renderCaseRailList() {
   $('caseList').innerHTML = list.map(c => {
     const active = c.case_id === APP.caseId;
     const dot = caseDotMeta(c.case_id);
-    return `<button type="button" role="listitem" class="case-item ${active ? 'on' : ''}" data-select-case="${c.case_id}" aria-current="${active ? 'true' : 'false'}" title="${esc(c.case_id + ' — ' + dot.title)}">
+    return `<button type="button" role="listitem" class="case-item ${active ? 'on' : ''}" data-select-case="${c.case_id}" aria-current="${active ? 'true' : 'false'}" title="${esc(c.case_id)} (${esc(dot.title)})">
       <div class="ci-body">
         <div class="ci-title"><span class="mono">${esc(c.case_id)}</span><span class="ci-demo">${c.age}${c.sex}</span></div>
         <div class="ci-sub">${esc(c.chief_complaint)}</div>
@@ -194,8 +192,8 @@ export function renderSubpage() {
                     : 'Normal / refutes')
             : 'Structured data';
           return `<div class="card">
-            <div class="row"><span class="pill">${ev.evidence_id}</span><b>${esc(ev.modality)}</b><span class="mu sm">${esc(ev.view)}</span><span class="sp"></span>${rev ? `<span class="pill ${rev === 'confirmed' ? 'ok' : 'bd'}">${rev === 'confirmed' ? 'Confirmed' : 'Excluded'}</span>` : `<span class="pill ${ev.finding_polarity === 'positive' ? 'wn' : 'ok'}">${capWord(ev.finding_polarity)}</span>`}</div>
-            ${ev.asset_url ? `<img src="${ev.asset_url}" alt="${esc(ev.modality + ' ' + ev.view)}" width="320" height="190" loading="lazy" style="width:100%;height:190px;object-fit:contain;background:#000;border-radius:6px;margin:8px 0">` : ''}
+            <div class="row"><span class="pill">${ev.evidence_id}</span><span class="lbl">${esc(fmtModality(ev.modality))}</span><span class="mu sm">${esc(ev.view)}</span><span class="sp"></span>${rev ? `<span class="pill ${rev === 'confirmed' ? 'ok' : 'bd'}">${rev === 'confirmed' ? 'Confirmed' : 'Excluded'}</span>` : `<span class="pill ${ev.finding_polarity === 'positive' ? 'wn' : 'ok'}">${capWord(ev.finding_polarity)}</span>`}</div>
+            ${ev.asset_url ? `<img src="${ev.asset_url}" alt="${esc(fmtModality(ev.modality) + ' ' + ev.view)}" width="320" height="190" loading="lazy" style="width:100%;height:190px;object-fit:contain;background:#0b0f14;border-radius:8px;margin:10px 0">` : ''}
             <p class="sm">${esc(ev.finding_summary)}</p>
             <dl class="kv sm">
               <dt>Confidence</dt><dd class="mono">${Math.round(ev.confidence * 100)}%</dd>
@@ -222,15 +220,14 @@ export function renderSubpage() {
           const fetched = run?.fetched_study_ids?.includes(s.study_id);
           const skipped = run?.skipped_study_ids?.includes(s.study_id);
           return `<div class="step">
-            <b>${esc(s.date)}</b> <span class="pill">${esc(s.modality)}</span> <b>${esc(s.view)}</b>
-            ${fetched ? '<span class="pill ok">Opened</span>' : skipped ? '<span class="pill">Skipped</span>' : ''}
-            <div class="sm mu">${esc(s.description)}</div>
+            <div class="row"><span class="lbl mono">${esc(s.date)}</span><span class="pill">${esc(fmtModality(s.modality))}</span><span>${esc(s.view)}</span>${fetched ? '<span class="pill ok">Opened</span>' : skipped ? '<span class="pill">Skipped</span>' : ''}</div>
+            <div class="sm mu" style="margin-top:2px">${esc(s.description)}</div>
           </div>`;
         }).join('')}
       </div>
       <div class="card">
         <h3>Audit trail (${audit.length})</h3>
-        ${audit.length ? audit.slice(-15).reverse().map(ev => `<div class="step"><span class="mono sm">${esc(fmtUtc(ev.timestamp_utc))}</span> <span class="pill ok">${esc(fmtAuditAction(ev.action))}</span><div class="sm mu">${esc(ev.actor)}</div></div>`).join('') : '<div class="mu sm">No audit events yet.</div>'}
+        ${audit.length ? audit.slice(-15).reverse().map(ev => `<div class="step"><div class="row"><span class="mono sm">${esc(fmtUtc(ev.timestamp_utc))}</span><span class="pill ok">${esc(fmtAuditAction(ev.action))}</span></div><div class="sm mu" style="margin-top:2px">${esc(ev.actor)}</div></div>`).join('') : '<div class="mu sm">No audit events yet.</div>'}
       </div>`;
   }
 

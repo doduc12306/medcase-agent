@@ -1,5 +1,5 @@
 /* Minimal PACS film stage, CT windowing/slice controls, longitudinal Compare Prior, and Canvas overlay engine */
-import { $, APP, esc, getCase, getRun } from './state.js';
+import { $, APP, esc, fmtFilmTab, fmtModality, getCase, getRun } from './state.js';
 
 const IMG_CACHE = new Map();
 
@@ -62,7 +62,7 @@ export function renderFilmStage(c, run) {
   if (!canComparePrior) APP.comparePrior = false;
 
   $('thumbs').innerHTML = run.evidence.map(ev =>
-    `<button type="button" class="etab ${!APP.comparePrior && ev.evidence_id === activeEv.evidence_id ? 'on' : ''}" data-sel-ev="${ev.evidence_id}">${ev.evidence_id} ${esc(ev.modality)} (${esc(ev.view.split('(')[0].trim())})</button>`
+    `<button type="button" class="etab ${!APP.comparePrior && ev.evidence_id === activeEv.evidence_id ? 'on' : ''}" data-sel-ev="${ev.evidence_id}">${esc(fmtFilmTab(ev))}</button>`
   ).join('');
 
   const study = c.studies.find(s => s.study_id === activeEv.study_id);
@@ -76,17 +76,17 @@ export function renderFilmStage(c, run) {
   }
 
   $('tools').className = 'tools' + (APP.showTools && !APP.comparePrior ? ' show' : '');
-  const navTools = [['pan', '✥ Pan'], ['zoom', '⌕ Zoom'], ['wl', '◐ Levels']];
-  const measTools = [['len', '↔ Length'], ['ell', '◯ Area']];
+  const navTools = [['pan', 'Pan'], ['zoom', 'Zoom'], ['wl', 'Levels']];
+  const measTools = [['len', 'Length'], ['ell', 'Area']];
   $('tools').innerHTML =
     navTools.map(([k, l]) => `<button type="button" class="tb ${APP.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('') +
     `<span class="tb-sep" aria-hidden="true"></span>` +
     measTools.map(([k, l]) => `<button type="button" class="tb ${APP.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('') +
     `<span class="tb-sep" aria-hidden="true"></span>` +
-    `<button type="button" class="tb ${APP.invert ? 'on' : ''}" data-act="inv">◑ Invert</button>` +
+    `<button type="button" class="tb ${APP.invert ? 'on' : ''}" data-act="inv">Invert</button>` +
     `<button type="button" class="tb ${APP.origOnly ? 'on' : ''}" data-act="orig">Original</button>` +
-    `<button type="button" class="tb" data-act="vreset">⟲ Reset</button>` +
-    `<button type="button" class="tb" data-act="annclr">✕ Clear</button>`;
+    `<button type="button" class="tb" data-act="vreset">Reset</button>` +
+    `<button type="button" class="tb" data-act="annclr">Clear</button>`;
 
   const ctWinControls = isCT
     ? `<div class="ct-win-group" role="group" aria-label="CT window preset">${
@@ -98,8 +98,8 @@ export function renderFilmStage(c, run) {
 
   $('tgl').innerHTML = `
     ${ctWinControls}
-    ${!APP.comparePrior ? `<button type="button" class="ob ${APP.roi ? 'on' : ''}" data-act="roitog"><span aria-hidden="true">◉</span> ROI &amp; contour</button>` : ''}
-    ${canComparePrior ? `<button type="button" class="ob ${APP.comparePrior ? 'on' : ''}" data-act="cmp-prior"><span aria-hidden="true">⧉</span> Compare prior</button>` : ''}
+    ${!APP.comparePrior ? `<button type="button" class="ob ${APP.roi ? 'on' : ''}" data-act="roitog">ROI overlay</button>` : ''}
+    ${canComparePrior ? `<button type="button" class="ob ${APP.comparePrior ? 'on' : ''}" data-act="cmp-prior">Compare prior</button>` : ''}
     ${!APP.comparePrior && activeEv.heatmap_url ? `<label><input type="checkbox" data-toggle="heat" ${APP.heat ? 'checked' : ''}> Heatmap</label>` : ''}
     ${!APP.comparePrior ? `<label><input type="checkbox" data-toggle="tools" ${APP.showTools ? 'checked' : ''}> Measure tools</label>` : ''}`;
 
@@ -309,7 +309,7 @@ export function paintCanvas(c, ev, tempAnn = null) {
         ? 'Ant ← → Post'
         : 'R ← → L';
   $('cnTL').innerHTML = `${esc(c.patient.anonymized_id)}<br>${c.patient.age}${c.patient.sex} ${esc(c.case_id)}`;
-  $('cnTR').innerHTML = `${esc(ev.modality)} ${esc(ev.view.split('(')[0].trim())}<br>${orientNote}`;
+  $('cnTR').innerHTML = `${esc(fmtModality(ev.modality))} ${esc(ev.view.split('(')[0].trim())}<br>${orientNote}`;
   $('cnBL').innerHTML = ev.modality === 'CT' ? `Slice ${APP.ctSlice + 1}/${ctTotal}${ctSliceNote}` : `${ev.evidence_id} ${Math.round(ev.confidence * 100)}%`;
   $('cnBR').innerHTML = `Zoom ${APP.zoom.toFixed(2)}×${APP.origOnly ? '<br>Original' : ''}`;
 }
