@@ -225,9 +225,9 @@ export function paintCanvas(c, ev, tempAnn = null) {
       const rx = r.xmin * w, ry = r.ymin * h, rw = (r.xmax - r.xmin) * w, rh = (r.ymax - r.ymin) * h;
       const cx = rx + rw / 2, cy = ry + rh / 2;
       const isConflict = Boolean(getRun(c.case_id)?.verification?.has_conflict_alert);
-      const strokeCol = isConflict ? 'rgba(251, 191, 36, 0.90)' : 'rgba(56, 189, 248, 0.90)';
-      const fillInner = isConflict ? 'rgba(245, 158, 11, 0.30)' : 'rgba(56, 189, 248, 0.28)';
-      const fillOuter = isConflict ? 'rgba(245, 158, 11, 0.08)' : 'rgba(56, 189, 248, 0.08)';
+      const strokeCol = isConflict ? 'rgba(251, 191, 36, 0.90)' : 'rgba(96, 165, 250, 0.92)';
+      const fillInner = isConflict ? 'rgba(245, 158, 11, 0.30)' : 'rgba(59, 130, 246, 0.30)';
+      const fillOuter = isConflict ? 'rgba(245, 158, 11, 0.08)' : 'rgba(59, 130, 246, 0.08)';
 
       // Smooth translucent clinical highlight (closed quadratic Bezier spline, zero shaky edges)
       ctx.save();
@@ -271,7 +271,7 @@ export function paintCanvas(c, ev, tempAnn = null) {
       if (ctx.roundRect) ctx.roundRect(lx, ly, pillW, pillH, 6);
       else ctx.rect(lx, ly, pillW, pillH);
       ctx.fill();
-      ctx.fillStyle = isConflict ? '#fcd34d' : '#7dd3fc';
+      ctx.fillStyle = isConflict ? '#fcd34d' : '#93c5fd';
       ctx.fillText(tag, lx + padX, ly + fs + 1);
     }
 
