@@ -1,8 +1,6 @@
-# MedCase Agent
+# Orin
 
 Case-level multi-modal and multi-view medical imaging diagnostic agent built for **Scenario 9** (Healthcare & Wellness Track, Hong Kong AI Agents Challenge).
-
-> The display name is configured via `APP_NAME` in `.env` so it can be updated in one line once finalized.
 
 ## Key Capabilities
 

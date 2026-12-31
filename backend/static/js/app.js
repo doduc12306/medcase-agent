@@ -86,7 +86,7 @@ async function bootstrap() {
   try {
     APP.health = await apiJson('/api/health');
     const raw = (APP.health.app_name || '').trim();
-    const name = raw && !['MedCase Agent', 'RadTrace'].includes(raw) ? raw : '<Name>';
+    const name = raw && !['MedCase Agent', 'RadTrace', '<Name>'].includes(raw) ? raw : 'Orin';
     $('brandText').textContent = name;
     document.title = name;
   } catch (e) {

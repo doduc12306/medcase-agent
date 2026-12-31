@@ -18,7 +18,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = Field(default="MedCase Agent", description="Configurable product display name")
+    app_name: str = Field(default="Orin", description="Configurable product display name")
     runtime_mode: Literal["mock", "colab", "local-gpu", "hybrid"] = Field(
         default="mock",
         description="mock (CPU 0 VRAM) | colab (Colab Pro L4/A100) | local-gpu (16GB WSL2) | hybrid (API orchestrator)",

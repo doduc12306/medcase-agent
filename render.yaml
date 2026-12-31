@@ -5,6 +5,6 @@ services:
     plan: free
     envVars:
       - key: APP_NAME
-        value: "<Name>"
+        value: "Orin"
       - key: RUNTIME_MODE
         value: mock

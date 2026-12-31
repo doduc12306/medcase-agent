@@ -3,7 +3,7 @@
 | Thông tin        | Nội dung                                                                |
 | :--------------- | :---------------------------------------------------------------------- |
 | **Hạng mục**     | Hong Kong AI Agents Challenge — Healthcare & Wellness Track, Scenario 9 |
-| **Tên sản phẩm** |                                                                         |
+| **Tên sản phẩm** | **Orin**                                                                |
 ## Abstract
 
 Chẩn đoán bệnh lý lồng ngực đòi hỏi tổng hợp nhiều nguồn dữ liệu trong cùng một hồ sơ: X-quang thẳng (PA), X-quang nghiêng (Lateral), phim cũ, CT ngực nhiều lát cắt, mô bệnh học sinh thiết (H&E) và xét nghiệm máu. Mô hình AI đọc đơn ảnh dễ bỏ sót tổn thương ở góc chụp khác hoặc nhầm giả ảnh chồng hình thành viêm phổi. Ngược lại, nạp toàn bộ hồ sơ bệnh nhân ngay từ đầu làm tăng chi phí token hình ảnh và đưa thêm dữ liệu ngoài chuyên khoa vào ngữ cảnh.

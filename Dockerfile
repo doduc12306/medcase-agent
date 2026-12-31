@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    APP_NAME="<Name>" \
+    APP_NAME="Orin" \
     RUNTIME_MODE=mock \
     LOW_VRAM_MODE=true \
     PORT=7860

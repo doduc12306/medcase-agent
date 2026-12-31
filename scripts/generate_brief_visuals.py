@@ -270,7 +270,7 @@ def capture_ui_screenshots(out_dir: Path) -> None:
     tmp_state = Path(tempfile.mkdtemp(prefix="medcase_shot_"))
     env = os.environ.copy()
     env["RUNTIME_MODE"] = "mock"
-    env["APP_NAME"] = "<Name>"
+    env["APP_NAME"] = "Orin"
     env["AUDIT_LOG_DIR"] = str(tmp_state / "audit_logs")
     env["REPLAY_CACHE_DIR"] = str(tmp_state / "replay_cache")
     srv = subprocess.Popen(
